@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小狼傳說 — 9宮格自動戰鬥 & 抽卡養成（雙卡池獨立S級版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0c1021;
+      --panel: #151b33;
+      --panel-2: #1d2647;
+      --border: #334175;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: radial-gradient(circle at top, #182248 0%, #0b0f1e 65%, #070912 100%);
+      color: #e2e8f0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .pixel-font { font-family: 'Silkscreen', 'Noto Sans TC', monospace; }
+    .pixel-card {
+      background: linear-gradient(180deg, rgba(25,34,68,0.96) 0%, rgba(15,21,43,0.98) 100%);
+      border: 2px solid #394b88;
+      box-shadow: 0 6px 0 #090d1a, inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+    .pixel-btn {
+      border: 2px solid rgba(255,255,255,0.22);
+      box-shadow: 0 4px 0 rgba(0,0,0,0.45);
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+    .pixel-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.45);
+    }
+    .pixel-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    canvas.pixel-sprite, img.pixel-sprite {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+    .rarity-UR {
+      border: 2px solid #fb7185 !important;
+      background: radial-gradient(circle at 50% 18%,rgba(251,191,36,.22),transparent 42%),linear-gradient(155deg,#35132f 0%,#17152f 55%,#0b1024 100%);
+      box-shadow: 0 0 10px rgba(244,63,94,.45),0 0 28px rgba(168,85,247,.24),inset 0 0 18px rgba(251,191,36,.08),0 4px 0 #2a0912;
+      position:relative; overflow:hidden;
+    }
+    .ur-art-frame {
+      position:relative; isolation:isolate; border:1px solid rgba(253,224,71,.65); border-radius:14px; padding:7px;
+      background:radial-gradient(circle at 50% 45%,rgba(251,191,36,.18),rgba(30,27,75,.55) 58%,#070b19 100%);
+      box-shadow:inset 0 0 20px rgba(56,189,248,.14),0 0 18px rgba(244,63,94,.2);
+    }
+    .ur-art-frame:before { content:''; position:absolute; inset:3px; border:1px solid rgba(255,255,255,.12); border-radius:10px; pointer-events:none; }
+    .ur-art-frame canvas,.ur-art-frame img { position:relative; z-index:1; filter:drop-shadow(0 0 5px rgba(125,211,252,.35)); image-rendering:pixelated; }
+    .ur-card-title { color:#fff1c2; text-shadow:0 0 8px rgba(251,191,36,.55); }
+
+    .rarity-S {
+      border-color: #f59e0b !important;
+      background: radial-gradient(circle at 50% 15%,rgba(253,224,71,.16),transparent 48%),linear-gradient(160deg,#2d2010 0%,#161c34 60%,#0b1024 100%);
+      box-shadow: 0 0 10px rgba(245,158,11,0.42), 0 4px 0 #2b1a04;
+    }
+    .s-art-frame {
+      position:relative; isolation:isolate; border:1px solid rgba(251,191,36,.55); border-radius:12px; padding:5px;
+      background:radial-gradient(circle at 50% 45%,rgba(245,158,11,.16),rgba(15,23,42,.75) 70%,#070b19 100%);
+      box-shadow:inset 0 0 12px rgba(251,191,36,.12);
+    }
+    .rarity-A  { border-color: #c084fc !important; }
+    .rarity-B  { border-color: #38bdf8 !important; }
+    .rarity-C  { border-color: #4ade80 !important; }
+    .rarity-D  { border-color: #94a3b8 !important; }
+
+    .badge-UR { background: linear-gradient(90deg,#e11d48,#f59e0b); color:#fff; }
+    .badge-S  { background: linear-gradient(90deg,#d97706,#fde047); color:#111; }
+    .badge-A  { background: #9333ea; color:#fff; }
+    .badge-B  { background: #0284c7; color:#fff; }
+    .badge-C  { background: #16a34a; color:#fff; }
+    .badge-D  { background: #475569; color:#fff; }
+
+    .grid-cell {
+      aspect-ratio: 1 / 1;
+      min-height: 112px;
+      background: rgba(11, 16, 34, 0.85);
+      border: 2px dashed rgba(125, 211, 252, 0.28);
+      position: relative;
+      overflow: visible;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .grid-cell.boosted-cell {
+      border-color: #fbbf24 !important;
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.55), inset 0 0 12px rgba(251, 191, 36, 0.16);
+    }
+    .grid-cell[data-side="enemy"] {
+      border-color: rgba(251, 113, 133, 0.34);
+      background: rgba(28, 12, 24, 0.82);
+    }
+    .grid-cell.drag-over {
+      border-style: solid;
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.18);
+      transform: scale(1.03);
+    }
+    .grid-cell.occupied { border-style: solid; border-color: rgba(148, 163, 184, 0.65); }
+    .grid-cell[data-side="enemy"].occupied { border-color: rgba(251, 113, 133, 0.72); }
+    .grid-cell.boss-ur { border-color: #f43f5e !important; box-shadow: 0 0 14px rgba(244, 63, 94, 0.65); }
+    .grid-cell.defeated { opacity: 0.42; filter: grayscale(0.85); }
+    .float-text {
+      position: absolute;
+      left: 50%;
+      top: 8%;
+      transform: translateX(-50%);
+      font-weight: 900;
+      font-size: 0.78rem;
+      text-shadow: 0 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 30;
+      animation: floatUp 0.95s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+      25% { opacity: 1; transform: translate(-50%, -14px) scale(1.12); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(0.95); }
+    }
+    .pip {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.35);
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .pip.active { background: #38bdf8; box-shadow: 0 0 5px #38bdf8; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0d1326; }
+    ::-webkit-scrollbar-thumb { background: #33467d; border-radius: 4px; }
+  </style>
+</head>
+<body class="p-2 sm:p-4">
+  <div id="app" class="max-w-7xl mx-auto space-y-3">
+    <header class="pixel-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="logoBox" class="w-11 h-11 rounded-lg border-2 border-amber-400 bg-slate-950 overflow-hidden flex items-center justify-center">
+          <canvas id="logoCanvas" width="44" height="44" class="pixel-sprite"></canvas>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-2xl font-black tracking-wide text-amber-300 flex items-center gap-2">
+            小狼傳說 <span class="text-xs px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/40">雙卡池獨立S級 · 200位英雄</span>
+          </h1>
+          <p class="text-xs text-slate-300">第一卡池：命運召喚祭壇 · 第二卡池：天命召喚祭壇（獨立10位S級） · 雙五人同心隱藏被動 &amp; 6人擴充</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+        <div class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/50 text-amber-200 font-bold">
+          🎟️ 抽卡券: <span id="resTickets" class="pixel-font text-amber-300">10</span>
+        </div>
+        <div class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-400/50 text-emerald-200 font-bold">
+          🍎 經驗果實: <span id="resFruits" class="pixel-font text-emerald-300">0</span>
+        </div>
+        <div class="px-3 py-1.5 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/50 text-fuchsia-200 font-bold">
+          🛡️ 保底: <span id="resPity" class="pixel-font text-fuchsia-300">0</span>/1000
+        </div>
+        <div class="px-3 py-1.5 rounded-lg bg-indigo-500/20 border border-indigo-400/50 text-indigo-200 font-bold">
+          🛡️ 上陣: <span id="resFormationCount" class="pixel-font text-sky-300">0</span>/<span id="resFormationCap" class="pixel-font text-amber-300">5</span>
+        </div>
+        <button id="btnDownloadHtml" class="pixel-btn px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold">
+          💾 下載 HTML
+        </button>
+        <button id="btnSaveModal" class="pixel-btn px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold">
+          ☁️ 存檔/立繪圖庫
+        </button>
+      </div>
+    </header>
+
+    <nav class="grid grid-cols-4 gap-2">
+      <button data-tab="battle" class="tab-btn pixel-btn py-2.5 rounded-xl font-black text-xs sm:text-sm bg-sky-600 text-white">⚔️ 關卡與9宮格戰鬥</button>
+      <button data-tab="roster" class="tab-btn pixel-btn py-2.5 rounded-xl font-black text-xs sm:text-sm bg-slate-800 text-slate-200">🧬 角色養成圖鑑</button>
+      <button data-tab="gacha" class="tab-btn pixel-btn py-2.5 rounded-xl font-black text-xs sm:text-sm bg-slate-800 text-slate-200">✨ 雙卡池抽卡</button>
+      <button data-tab="guide" class="tab-btn pixel-btn py-2.5 rounded-xl font-black text-xs sm:text-sm bg-slate-800 text-slate-200">🌟 天賦系統</button>
+    </nav>
+
+    <section id="tab-battle" class="space-y-3">
+      <div class="pixel-card rounded-xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1.5" id="chapterButtons"></div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span id="enemyDebugPill" class="hidden px-2.5 py-1 rounded-full bg-rose-950/90 border border-rose-400/50 text-rose-200 font-mono">
+              敵方: 0/0 · HP: 0
+            </span>
+            <button id="btnToggleDebug" class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-slate-300 hover:text-white">
+              除錯狀態
+            </button>
+            <span class="text-slate-300">通關進度：</span>
+            <span id="clearSummary" class="text-amber-300 font-bold">0/45</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="difficultyButtons"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-5 pixel-card rounded-xl p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <h2 class="font-black text-sky-300 text-sm sm:text-base">🟦 我方 9宮格陣容 (<span id="gridCapLabel">最多5人</span>)</h2>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <label class="text-[11px] text-amber-300 font-bold flex items-center gap-1">
+                <span>⚡2倍格:</span>
+                <select id="boostCellSelect" class="bg-slate-950 border border-amber-400/70 rounded px-1.5 py-0.5 text-amber-200">
+                  <option value="1">第1格 (攻/魔攻+40%)</option>
+                  <option value="2">第2格 (段數+2)</option>
+                  <option value="3">第3格 (血量+40%)</option>
+                  <option value="4">第4格 (攻/魔攻+40%)</option>
+                  <option value="5">第5格 (全能+20%)</option>
+                  <option value="6" selected>第6格 (減傷+20%)</option>
+                  <option value="7">第7格 (攻/魔攻+40%)</option>
+                  <option value="8">第8格 (段數+2)</option>
+                  <option value="9">第9格 (血量+40%)</option>
+                </select>
+              </label>
+              <button id="btnAutoFill" class="pixel-btn px-2 py-1 rounded bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">自動擺位</button>
+              <button id="btnClearGrid" class="pixel-btn px-2 py-1 rounded bg-rose-700 hover:bg-rose-600 text-xs font-bold">清空</button>
+            </div>
+          </div>
+          <p id="bondStatusBanner" class="text-[11px] text-slate-400">1,4,7攻魔攻+20% · 2,8段數+1 · 3,9血量+20% · 5全能+10% · 6減傷+10%（天命五人同心啟動時上限升至 6 人）</p>
+          <div id="playerGrid" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <div class="lg:col-span-2 pixel-card rounded-xl p-3 flex flex-col justify-between gap-2">
+          <div class="space-y-2 text-center">
+            <div class="text-xs text-slate-400">關卡資訊</div>
+            <div id="stageBannerTitle" class="font-black text-amber-300 text-sm">第一大關·星界序章 · 新手</div>
+            <div id="stageRecLevel" class="text-xs text-sky-300">推薦等級：0-5 等</div>
+            <div id="stageRewardsPreview" class="text-[11px] text-emerald-300 bg-emerald-950/50 border border-emerald-500/30 rounded-lg p-2 leading-relaxed"></div>
+          </div>
+
+          <div class="space-y-2">
+            <button id="btnStartBattle" class="pixel-btn w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-black text-sm">
+              ▶ 開始自動戰鬥
+            </button>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="btnSpeed" class="pixel-btn py-2 rounded-lg bg-amber-600 text-white font-bold text-xs">1x</button>
+              <button id="btnResetEnemy" class="pixel-btn py-2 rounded-lg bg-indigo-700 text-white font-bold text-xs">重置</button>
+              <button id="btnStopBattle" class="pixel-btn py-2 rounded-lg bg-slate-700 text-white font-bold text-xs" disabled>撤退</button>
+            </div>
+          </div>
+
+          <div id="battleLog" class="h-52 overflow-y-auto rounded-lg bg-slate-950/90 border border-slate-700/70 p-2 text-[10px] space-y-1 font-mono leading-snug"></div>
+        </div>
+
+        <div class="lg:col-span-5 pixel-card rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="font-black text-rose-300 text-sm sm:text-base">🟥 敵方 9宮格陣容</h2>
+            <span id="enemyPowerBadge" class="text-xs px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-400/40 font-bold">倍率 x1.0</span>
+          </div>
+          <p class="text-[11px] text-slate-400">前排（第 0/3/6 格）承受較多火力；7～9 關最多開放至 8 名敵人，極限難度配置 2 隻 UR Boss。</p>
+          <div id="enemyGrid" class="grid grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+
+      <div class="pixel-card rounded-xl p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-black text-sm text-amber-200">🎒 持有角色快速上陣（點擊選取後再點9宮格，或直接拖曳）</h3>
+          <span id="selectedDeployHint" class="text-xs text-sky-300">尚未選取角色</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <select id="deployFilterPool" class="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+            <option value="ALL">全部卡池</option>
+            <option value="fate">第一卡池·命運</option>
+            <option value="destiny">第二卡池·天命</option>
+          </select>
+          <select id="deployFilterRarity" class="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+            <option value="ALL">全部品階</option>
+            <option value="UR">UR</option><option value="S">S</option><option value="A">A</option>
+            <option value="B">B</option><option value="C">C</option><option value="D">D</option>
+          </select>
+          <select id="deployFilterRole" class="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+            <option value="ALL">全部定位</option>
+            <option value="神族">神族</option><option value="補師">補師</option><option value="後排輸出">後排輸出</option>
+            <option value="坦克">坦克</option><option value="前排輸出">前排輸出</option><option value="綜合">綜合</option>
+          </select>
+          <select id="deploySortBy" class="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+            <option value="rarity">排序：品階高→低</option>
+            <option value="level">排序：等級高→低</option>
+          </select>
+          <span id="deployCountText" class="text-[11px] text-slate-400 ml-auto"></span>
+        </div>
+        <div id="deployStrip" class="flex gap-2 overflow-x-auto pb-1"></div>
+      </div>
+    </section>
+
+    <section id="tab-roster" class="hidden space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div class="lg:col-span-8 pixel-card rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-black text-base text-amber-300">🧬 背包與角色圖鑑 (雙卡池 200位)</h2>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <select id="filterPool" class="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+                <option value="ALL">全部卡池 (200)</option>
+                <option value="fate">第一卡池·命運召喚祭壇 (100)</option>
+                <option value="destiny">第二卡池·天命召喚祭壇 (100)</option>
+              </select>
+              <select id="filterRarity" class="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+                <option value="ALL">全部品階</option>
+                <option value="UR">UR</option><option value="S">S</option><option value="A">A</option>
+                <option value="B">B</option><option value="C">C</option><option value="D">D</option>
+              </select>
+              <select id="filterRole" class="bg-slate-900 border border-slate-600 rounded px-2 py-1">
+                <option value="ALL">全部定位</option>
+                <option value="神族">神族</option><option value="補師">補師</option><option value="後排輸出">後排輸出</option>
+                <option value="坦克">坦克</option><option value="前排輸出">前排輸出</option><option value="綜合">綜合</option>
+              </select>
+              <label class="flex items-center gap-1 bg-slate-900 border border-slate-600 rounded px-2 py-1 cursor-pointer">
+                <input id="filterOwnedOnly" type="checkbox" /> 只看已擁有
+              </label>
+            </div>
+          </div>
+          <div id="rarityCategoryTabs" class="flex flex-wrap gap-1.5"></div>
+          <div id="rosterGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-[620px] overflow-y-auto pr-1"></div>
+        </div>
+        <div id="inspectorPanel" class="lg:col-span-4 pixel-card rounded-xl p-4 space-y-3">
+          <div class="text-slate-400 text-sm text-center py-12">點擊左側任一角色查看種族值、技能與被動</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-gacha" class="hidden space-y-3">
+      <div class="pixel-card rounded-xl p-4 text-center space-y-3">
+        <div class="flex flex-wrap justify-center gap-2">
+          <button id="btnBannerFate" class="pixel-btn px-5 py-2 rounded-xl bg-amber-500 text-slate-950 font-black text-sm">
+            ✨ 第一卡池：命運召喚祭壇 (100位)
+          </button>
+          <button id="btnBannerDestiny" class="pixel-btn px-5 py-2 rounded-xl bg-slate-800 text-fuchsia-200 border-fuchsia-400/50 font-black text-sm">
+            🔱 第二卡池：天命召喚祭壇 (100位)
+          </button>
+        </div>
+        <h2 id="gachaBannerTitle" class="text-xl font-black text-amber-300">✨ 命運召喚祭壇</h2>
+        <p class="text-xs text-slate-300 max-w-3xl mx-auto">
+          機率：UR <span class="text-rose-400 font-bold">0.1%</span> · S <span class="text-amber-400 font-bold">1%</span> · A <span class="text-purple-400 font-bold">5%</span> · B <span class="text-sky-400 font-bold">15%</span> · C <span class="text-emerald-400 font-bold">30%</span> · D <span class="text-slate-400 font-bold">48.9%</span>
+          ｜ 保底：每 <span class="text-fuchsia-300 font-bold">1000 抽</span> 必出本卡池未擁有角色（目前 <span id="gachaPityText" class="text-amber-300 font-bold">0 / 1000</span>）
+        </p>
+        <p class="text-xs text-emerald-300">
+          🍎 重複轉果實：UR <b>100</b> 顆 · S <b>50</b> 顆 · A <b>20</b> 顆 · B <b>10</b> 顆 · C <b>5</b> 顆 · D <b>1</b> 顆
+        </p>
+        <div class="flex flex-wrap justify-center gap-3 pt-1">
+          <button id="btnPull1" class="pixel-btn px-6 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 font-black text-sm">單抽 (1券)</button>
+          <button id="btnPull10" class="pixel-btn px-8 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 hover:brightness-110 font-black text-sm">10連抽 (10券)</button>
+          <button id="btnPull100" class="pixel-btn px-8 py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-rose-600 to-amber-500 hover:brightness-110 font-black text-sm">100連抽 (100券)</button>
+        </div>
+      </div>
+      <div id="gachaResults" class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2 max-h-[540px] overflow-y-auto pr-1"></div>
+    </section>
+
+    <section id="tab-guide" class="hidden space-y-3">
+      <div class="pixel-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-black text-amber-300">🌟 全體角色天賦系統（Lv.1 ～ Lv.99 MAX）</h2>
+          <p class="text-xs text-slate-300 mt-1">消耗 🍎 經驗果實提升全體角色增幅：1–9等 10顆 · 10–19等 20顆 · 20–29等 30顆 · 30–39等 40顆 · 40–49等 50顆 · 50–59等 60顆 · 60–69等 70顆 · 70–79等 80顆 · 80–89等 90顆 · 90–98等 100顆</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="px-3 py-1.5 rounded-lg bg-emerald-950/70 border border-emerald-400/50 text-emerald-300 font-bold">持有果實：<span id="talentFruitText" class="pixel-font">0</span></span>
+          <button id="btnTalentMaxAll" class="pixel-btn px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black">⚡ 一鍵全天賦升滿</button>
+          <button id="btnTalentReset" class="pixel-btn px-3 py-1.5 rounded-lg bg-rose-800 text-white font-bold">重置天賦</button>
+        </div>
+      </div>
+      <div id="talentGroupsWrap" class="pixel-card rounded-xl p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
+    </section>
+  </div>
+
+  <div id="saveModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-4 z-50">
+    <div class="pixel-card rounded-2xl max-w-xl w-full p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-black text-amber-300 text-lg">☁️ 存檔 &amp; 雙卡池 UR / 獨立S級圖庫</h3>
+        <button id="btnCloseModal" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+
+      <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3 space-y-2">
+        <div class="text-xs font-black text-fuchsia-300">🖼️ 一鍵匯入 10 位 UR 原圖（第一+第二卡池，本機暫存預覽）</div>
+        <div id="urUploadRows" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+      </div>
+
+      <div class="bg-slate-950/80 border border-amber-500/40 rounded-xl p-3 space-y-2">
+        <div class="text-xs font-black text-amber-300">🌟 一鍵匯入 20 位獨立 S 級立繪（命運 10 + 天命 10）</div>
+        <div id="sUploadRows" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button id="btnExportJson" class="pixel-btn px-4 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold">匯出 JSON</button>
+        <button id="btnImportJson" class="pixel-btn px-4 py-2 rounded-lg bg-slate-700 text-white text-xs font-bold">匯入 JSON</button>
+        <button id="btnClearUrArt" class="pixel-btn px-4 py-2 rounded-lg bg-rose-800 text-white text-xs font-bold">清除本機覆蓋（還原 GitHub 圖庫）</button>
+      </div>
+      <textarea id="urArtJsonInput" rows="3" placeholder="立繪 Data URL JSON（支援角色 ID 或名稱）" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs font-mono"></textarea>
+      <button id="btnApplyUrArt" class="pixel-btn px-4 py-2 rounded-lg bg-fuchsia-700 text-white text-xs font-bold">套用 UR/S 原圖 JSON</button>
+      <textarea id="saveJsonArea" rows="3" placeholder="JSON 存檔匯出/匯入區" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs font-mono"></textarea>
+      <div id="authStatusText" class="text-xs text-amber-200">狀態：雙卡池 S 級已獨立，兩組五人同心隱藏被動與面板提示已同步</div>
+    </div>
+  </div>
+
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script type="module">
+    const ROLES = ['補師', '後排輸出', '坦克', '前排輸出', '綜合'];
+    const RARITY_RANK = { UR: 6, S: 5, A: 4, B: 3, C: 2, D: 1 };
+    const RARITY_CFG = {
+      UR: { count: 5,  rate: 0.001, mult: 1.85, dupFruit: 100 },
+      S:  { count: 10, rate: 0.01,  mult: 1.55, dupFruit: 50 },
+      A:  { count: 15, rate: 0.05,  mult: 1.32, dupFruit: 20 },
+      B:  { count: 20, rate: 0.15,  mult: 1.15, dupFruit: 10 },
+      C:  { count: 25, rate: 0.30,  mult: 1.02, dupFruit: 5 },
+      D:  { count: 25, rate: 0.489, mult: 0.90, dupFruit: 1 },
+    };
+
+    const S_HIDDEN_SET = ['日安', '小狼', '笨蛋', '奕奕', 'ㄉㄉ'];
+    const UR_HIDDEN_SET = ['ㄉㄉㄉㄉ', '狼狼', '笨蛋小朋友', '賭神奕奕', '奇怪的日安'];
+    const HIDDEN_BOND_DESC_S = '【隱藏被動】日安、小狼、笨蛋、奕奕、ㄉㄉ同時在場上：攻擊+1000%、血量+1000%、減傷+80%、每回合回血20%最大血量、免疫負面狀態、全隊可復活一次。';
+    const HIDDEN_BOND_DESC_UR = '【隱藏被動】ㄉㄉㄉㄉ、狼狼、笨蛋小朋友、賭神奕奕、奇怪的日安同時在場上：攻擊+1000%、血量+1000%、減傷+80%、每回合回血20%最大血量、免疫負面狀態、全隊可復活一次，並開放上陣上限至 6 人。';
+
+    function getTeamBondStatus(gridMap = state.grid) {
+      const names = new Set(
+        Object.values(gridMap || {})
+          .map(id => CHAR_MAP[id]?.name)
+          .filter(Boolean)
+      );
+      const hasSBond = S_HIDDEN_SET.every(n => names.has(n));
+      const hasURBond = UR_HIDDEN_SET.every(n => names.has(n));
+      return {
+        hasSBond,
+        hasURBond,
+        hasAnyBond: hasSBond || hasURBond,
+        maxDeploy: hasURBond ? 6 : 5,
+      };
+    }
+
+    const TALENT_GROUPS = [
+      { title: '⚔️ 攻擊天賦', items: [{ key: 'physAtk', name: '物理攻擊力', maxLv: 99, maxVal: 100, unit: '%', type: 'pct' }, { key: 'magAtk', name: '魔法攻擊力', maxLv: 99, maxVal: 100, unit: '%', type: 'pct' }] },
+      { title: '🛡️ 防禦天賦', items: [{ key: 'physDef', name: '物理防禦力', maxLv: 99, maxVal: 100, unit: '%', type: 'pct' }, { key: 'magDef', name: '魔法防禦力', maxLv: 99, maxVal: 100, unit: '%', type: 'pct' }] },
+      { title: '❤️ 生命天賦', items: [{ key: 'maxHp', name: '最大生命力', maxLv: 99, maxVal: 100, unit: '%', type: 'pct' }] },
+      { title: '💨 閃避與減傷', items: [{ key: 'dodge', name: '閃避力', maxLv: 99, maxVal: 25, unit: '%', type: 'pct' }, { key: 'dr', name: '減傷減免', maxLv: 99, maxVal: 50, unit: '%', type: 'pct' }] },
+      { title: '💚 續航與連擊', items: [{ key: 'regen', name: '生命回復', maxLv: 99, maxVal: 50, unit: '%', type: 'pct' }, { key: 'extraHits', name: '攻擊段數', maxLv: 99, maxVal: 10, unit: '次', type: 'hits' }] },
+      { title: '👑 首領討伐', items: [{ key: 'bossDmg', name: '對BOSS增傷', maxLv: 99, maxVal: 100, unit: '%', type: 'pct' }] }
+    ];
+    const TALENT_ITEMS = TALENT_GROUPS.flatMap(g => g.items.map(it => ({ ...it, groupTitle: g.title })));
+    const TALENT_MAP = Object.fromEntries(TALENT_ITEMS.map(it => [it.key, it]));
+
+    function talentFruitCost(currentLv) {
+      if (currentLv >= 99) return 0;
+      const decade = Math.min(9, Math.floor(currentLv / 10));
+      return (decade + 1) * 10;
+    }
+    function getTalentValue(key, lv) {
+      const it = TALENT_MAP[key];
+      if (!it) return 0;
+      const ratio = Math.max(0, Math.min(98, (lv || 1) - 1)) / 98;
+      return it.type === 'hits' ? Math.round(ratio * it.maxVal) : Number((ratio * it.maxVal).toFixed(1));
+    }
+    function getTalentBonuses() {
+      const t = state.talents || {};
+      return {
+        physAtkPct: getTalentValue('physAtk', t.physAtk || 1) / 100,
+        magAtkPct:  getTalentValue('magAtk',  t.magAtk  || 1) / 100,
+        physDefPct: getTalentValue('physDef', t.physDef || 1) / 100,
+        magDefPct:  getTalentValue('magDef',  t.magDef  || 1) / 100,
+        maxHpPct:   getTalentValue('maxHp',   t.maxHp   || 1) / 100,
+        dodgePct:   getTalentValue('dodge',   t.dodge   || 1) / 100,
+        drPct:      getTalentValue('dr',      t.dr      || 1) / 100,
+        regenPct:   getTalentValue('regen',   t.regen   || 1) / 100,
+        extraHits:  getTalentValue('extraHits', t.extraHits || 1),
+        bossDmgPct: getTalentValue('bossDmg', t.bossDmg || 1) / 100,
+      };
+    }
+
+    const POSITION_BUFFS = {
+      1: { label: '攻/魔攻+20%', atkPct: 0.20, matkPct: 0.20 },
+      2: { label: '段數+1',      extraHits: 1 },
+      3: { label: '血量+20%',    hpPct: 0.20 },
+      4: { label: '攻/魔攻+20%', atkPct: 0.20, matkPct: 0.20 },
+      5: { label: '全能+10%',    allPct: 0.10 },
+      6: { label: '減傷+10%',    drAdd: 0.10 },
+      7: { label: '攻/魔攻+20%', atkPct: 0.20, matkPct: 0.20 },
+      8: { label: '段數+1',      extraHits: 1 },
+      9: { label: '血量+20%',    hpPct: 0.20 },
+    };
+
+    function getCellBuff(index0, boostCell1to9) {
+      const cellNum = index0 + 1;
+      const base = POSITION_BUFFS[cellNum] || {};
+      const mult = (Number(boostCell1to9) === cellNum) ? 2 : 1;
+      return {
+        cellNum,
+        isBoosted: mult === 2,
+        atkPct: (base.atkPct || 0) * mult,
+        matkPct: (base.matkPct || 0) * mult,
+        hpPct: (base.hpPct || 0) * mult,
+        allPct: (base.allPct || 0) * mult,
+        drAdd: (base.drAdd || 0) * mult,
+        extraHits: (base.extraHits || 0) * mult,
+        shortLabel:
+          cellNum === 5 ? `全能+${10 * mult}%` :
+          cellNum === 6 ? `減傷+${10 * mult}%` :
+          (cellNum === 2 || cellNum === 8) ? `段數+${1 * mult}` :
+          (cellNum === 3 || cellNum === 9) ? `血+${20 * mult}%` :
+          `攻魔+${20 * mult}%`
+      };
+    }
+
+    const GH_BASE = 'https://cdn.jsdelivr.net/gh/zxc31349377-cell/-@main/';
+    const UR_VER = '?v=gh_sync_1';
+    const S_VER = '?v=gh_sync_1';
+    const DESTINY_UR_VER = '?v=gh_sync_1';
+
+    const UR_NAMES_FATE = ['天然億', '神靈普尼', '路西法', '狼狼', '柯尼、迪安'];
+    const UR_NAMES_DESTINY = ['奇怪的日安', 'ㄉㄉㄉㄉ', '笨蛋小朋友', '賭神奕奕', '純愛戰神柏彥'];
+    const ALL_UR_NAMES = [...UR_NAMES_FATE, ...UR_NAMES_DESTINY];
+
+    const EMBEDDED_UR_ART = {
+      '天然億':         GH_BASE + encodeURIComponent('天然意.webp') + UR_VER,
+      '神靈普尼':       GH_BASE + encodeURIComponent('普尼.webp') + UR_VER,
+      '路西法':         GH_BASE + encodeURIComponent('露西法.webp') + UR_VER,
+      '狼狼':           GH_BASE + encodeURIComponent('狼狼.webp') + UR_VER,
+      '柯尼、迪安':     GH_BASE + encodeURIComponent('柯尼.webp') + UR_VER,
+      '奇怪的日安':     GH_BASE + encodeURIComponent('奇怪的日安.webp') + DESTINY_UR_VER,
+      'ㄉㄉㄉㄉ':       GH_BASE + encodeURIComponent('ㄉㄉㄉㄉ.webp') + DESTINY_UR_VER,
+      '笨蛋小朋友':     GH_BASE + encodeURIComponent('笨蛋小朋友.webp') + DESTINY_UR_VER,
+      '賭神奕奕':       GH_BASE + encodeURIComponent('賭神奕奕.webp') + DESTINY_UR_VER,
+      '純愛戰神柏彥':   GH_BASE + encodeURIComponent('純愛戰神柏彥.webp') + DESTINY_UR_VER,
+    };
+
+    const S_NAMES_FATE = ['日安','ㄉㄉ','浣熊熊','笨蛋','奕奕','勘勘','柏彥','小狼','小白狼兔','小宇'];
+    const S_NAMES_DESTINY = ['梅普露','路卡力歐','史迪奇','成振宇','奇犽','小傑','ㄏㄐ','井上織姬','紫月','卡特蓮娜'];
+
+    const EMBEDDED_S_ART_BY_ID = {
+      fate_006:    GH_BASE + encodeURIComponent('日安.webp') + S_VER,
+      fate_007:    GH_BASE + encodeURIComponent('ㄉㄉ.webp') + S_VER,
+      fate_008:    GH_BASE + encodeURIComponent('浣熊熊.webp') + S_VER,
+      fate_009:    GH_BASE + encodeURIComponent('笨蛋.webp') + S_VER,
+      fate_010:    GH_BASE + encodeURIComponent('奕奕.webp') + S_VER,
+      fate_011:    GH_BASE + encodeURIComponent('勘勘.webp') + S_VER,
+      fate_012:    GH_BASE + encodeURIComponent('柏彥.webp') + S_VER,
+      fate_013:    GH_BASE + encodeURIComponent('小狼.webp') + S_VER,
+      fate_014:    GH_BASE + encodeURIComponent('小白狼兔.webp') + S_VER,
+      fate_015:    GH_BASE + encodeURIComponent('小宇.webp') + S_VER,
+      destiny_006: GH_BASE + encodeURIComponent('梅普露.webp') + S_VER,
+      destiny_007: GH_BASE + encodeURIComponent('路卡力歐.webp') + S_VER,
+      destiny_008: GH_BASE + encodeURIComponent('史迪奇.jpg') + S_VER,
+      destiny_009: GH_BASE + encodeURIComponent('成振宇.webp') + S_VER,
+      destiny_010: GH_BASE + encodeURIComponent('奇犽.webp') + S_VER,
+      destiny_011: GH_BASE + encodeURIComponent('小傑.webp') + S_VER,
+      destiny_012: GH_BASE + encodeURIComponent('ㄏㄐ.webp') + S_VER,
+      destiny_013: GH_BASE + encodeURIComponent('井上織姬.webp') + S_VER,
+      destiny_014: GH_BASE + encodeURIComponent('紫月.webp') + S_VER,
+      destiny_015: GH_BASE + encodeURIComponent('卡特蓮娜.webp') + S_VER,
+    };
+
+    const UR_ART_MAP = Object.fromEntries(ALL_UR_NAMES.map(n => [n, { dataUrl: EMBEDDED_UR_ART[n] }]));
+    const S_ART_MAP = {};
+
+    const S_ROLE_BY_ID = {
+      fate_006: '坦克', fate_007: '前排輸出', fate_008: '前排輸出', fate_009: '坦克', fate_010: '後排輸出',
+      fate_011: '後排輸出', fate_012: '補師', fate_013: '補師', fate_014: '坦克', fate_015: '後排輸出',
+      destiny_006: '坦克', destiny_007: '前排輸出', destiny_008: '前排輸出', destiny_009: '前排輸出', destiny_010: '後排輸出',
+      destiny_011: '坦克', destiny_012: '補師', destiny_013: '補師', destiny_014: '坦克', destiny_015: '後排輸出',
+    };
+
+    const A_NAMES = ['阿波羅光','索爾雷錘','諸葛臥龍','姜子牙封','噴火龍焰','蓋亞大地','波塞冬潮','芙蕾雅咒','趙雲銀槍','楊戬天眼','皮卡丘電','卡修斯暗','黑帝斯冥','曹操霸業','妲己魅狐'];
+    const B_NAMES = ['赤兔馬','冰鳥急凍','孫策霸王','雷獸','月兔','霜狼','岩石巨像','風鷹','靈狐','鋼甲龜','魔導貓','炎獅','潮汐魚','聖盾衛','影刃蛙','青鸞','金剛猿','星塵蝶','鐵騎','藥草鹿'];
+    const C_NAMES = ['小火龍','綠毛蟲','史萊姆','木偶兵','沙蠍','小蝙蝠','水母','泥怪','稻草人','雛鷹','石猴','螢火蟲','蘑菇精','小章魚','刺蝟','甲蟲','紙鶴','泥鰍','布丁怪','小鬼火','松鼠','貝殼','藤蔓','塵靈','小蜂'];
+    const D_NAMES = ['訓練假人','野兔','小蝸牛','落葉精','泥丸','波波','小老鼠','枯枝','水滴','石子','小蟲','麻雀','泡泡','粉塵','小草','螞蟻','磚塊','雲朵','小蝦','苔蘚','花蕾','沙粒','火花','木棍','小芽'];
+
+    const S_SKILLS_BY_ID = {
+      fate_006: { title:'坦克', element:'神族／坦克', ultCd:3, normal:{ name:'日日安', desc:'對敵方單體造成 125% 防禦傷害。' }, ultimate:{ name:'陪我玩陪我玩', desc:'全體獲得 25% 最大生命護盾，並對前排造成 150% 防禦傷害，自身減傷30%。' }, passive:{ name:'我要玩我要玩', desc:`被攻擊時敵方有20%機率被控制一回合無法動彈。${HIDDEN_BOND_DESC_S}` } },
+      fate_007: { title:'前排輸出', element:'神族／前排輸出', ultCd:3, normal:{ name:'空氣吉他', desc:'對敵方單體造成 150% 物理傷害並降低敵方回血50%。' }, ultimate:{ name:'外向鯊魚', desc:'對敵方單體造成 250% 物理傷害，無視目標 50% 防禦。' }, passive:{ name:'戰旗布局', desc:`攻擊前排目標時，額外造成 10% 傷害。只要有一位敵人死亡獲得50%傷害增幅，如柏彥在隊伍中物理傷害轉變為真實傷害。${HIDDEN_BOND_DESC_S}` } },
+      fate_008: { title:'前排輸出', element:'神族／前排輸出', ultCd:3, normal:{ name:'Key洪幹啦', desc:'對敵方單體目標造成 120% 物理傷害並附加流血傷害(持續扣敵方5%的血量且無法回血)。' }, ultimate:{ name:'浣上不睡覺', desc:'對敵方單體造成 200% 物理傷害；目標生命 < 50% 時追加 100% 傷害。' }, passive:{ name:'阿AFU福', desc:'依照隊伍存活人數獲得減傷 每一位隊友 獲得8%減傷' } },
+      fate_009: { title:'坦克', element:'神族／坦克', ultCd:4, normal:{ name:'好累喔', desc:'對敵方單體造成 120% 防禦傷害並自身獲得20%減傷' }, ultimate:{ name:'你好笨喔', desc:'免疫下一次攻擊並獲得最大血量50%的護頓並對敵方一人造成 150% 防禦傷害並自身獲得30%減傷' }, passive:{ name:'吃飽飽睡飽飽', desc:`每回合恢復自身最大生命10%的生命，如場上有奕奕在隊伍中回血效果提升為20%。${HIDDEN_BOND_DESC_S}` } },
+      fate_010: { title:'後排輸出', element:'神族／後排輸出', ultCd:4, normal:{ name:'NONO', desc:'對敵方單體目標造成 150% 魔攻傷害，並破除對方護盾' }, ultimate:{ name:'K線圖', desc:'對全體造成 220% 魔攻傷害，並降低目標 15% 攻擊（1 回合），並增加自身傷害50%。' }, passive:{ name:'運氣之子', desc:`有10%機率閃避抵擋任何傷害，如場上有笨蛋在隊伍中，笨蛋存活時奕奕不會受到任何傷害。${HIDDEN_BOND_DESC_S}` } },
+      fate_011: { title:'後排輸出', element:'神族／後排輸出', ultCd:3, normal:{ name:'你這個騷逼', desc:'對敵方單體造成對目標造成 130% 魔功傷害。並消除敵方防禦提升' }, ultimate:{ name:'騷逼', desc:'對敵方單體造成對目標造成 200% 魔功傷害並提升我方全體20%傷害。' }, passive:{ name:'暗影軍團', desc:'我方獲得10%傷害增幅 如隊伍每有一人死亡自身獲得5%傷害增幅' } },
+      fate_012: { title:'補師', element:'神族／補師', ultCd:5, normal:{ name:'不糾', desc:'全體存活隊友回血 130% 補血能力，最低血量隊友加 8% 最大生命護盾。' }, ultimate:{ name:'來啊', desc:'解除回血封鎖，全體回血 220%（溢補轉 50% 護盾），賦予 1 次免疫負面效果。' }, passive:{ name:'被動', desc:'每回合結束時，回復全隊 5% 最大生命。' } },
+      fate_013: { title:'補師', element:'神族／補師', ultCd:4, normal:{ name:'狼狼很可愛', desc:'對敵方單體造成對目標造成 100% 魔功傷害，全體存活隊友回血 130%。' }, ultimate:{ name:'狼狼是無敵的', desc:'解除回血封鎖，全體回血 220%（溢補轉 50% 護盾），賦予 1 次免疫下一次攻擊。' }, passive:{ name:'狼', desc:`生命首次 < 50% 時，獲得 15% 最大生命護盾（每場 1 次）。如小白狼兔在隊伍中，自身回血效果提升50%，如狼狼在隊伍中獲得減傷20%減傷。${HIDDEN_BOND_DESC_S}` } },
+      fate_014: { title:'坦克', element:'神族／坦克', ultCd:4, normal:{ name:'花語', desc:'對敵方單體造成 150% 物理傷害並將造成傷害50%回復自身血量。' }, ultimate:{ name:'蛇語', desc:'對敵方單體造成 200% 攻擊傷害且獲得50%減傷(持續到整場遊戲)並將造成傷害50%回復自身血量' }, passive:{ name:'天涯劍', desc:'無視敵人20%防禦力 如小狼在隊伍中，無視敵人防禦提升50%' } },
+      fate_015: { title:'後排輸出', element:'神族／後排輸出', ultCd:4, normal:{ name:'惡魔的低語', desc:'對敵方全體造成對目標造成 100% 魔功傷害。並降低敵方攻擊力20%' }, ultimate:{ name:'惡魔召喚', desc:'對敵方全體造成200%魔功傷害，每施放技能一次魔法攻擊力提升8%' }, passive:{ name:'純血惡魔', desc:'敵方攻擊自身時有20%的機率會攻擊敵方自己' } },
+
+      destiny_006: { title:'坦克', element:'S級／坦克', ultCd:3, normal:{ name:'天使型態', desc:'對敵方單體造成 125% 防禦傷害並給予全隊10%減傷和最大生命10%護盾。' }, ultimate:{ name:'惡魔型態', desc:'自身額外獲得10000點生命；對敵方單體造成200%真實傷害' }, passive:{ name:'大楓樹', desc:'被攻擊時敵方有20%機率被控制一回合無法動彈' } },
+      destiny_007: { title:'前排輸出', element:'S級／前排輸出', ultCd:3, normal:{ name:'波導彈', desc:'對敵方單體造成 150% 物理傷害並降低敵方回血50%。' }, ultimate:{ name:'波導波動', desc:'對敵方全體造成 200% 物理傷害，無視目標 50% 防禦。' }, passive:{ name:'波導勇者', desc:'自身獲得50%傷害增幅；隊伍中(血量最多)的隊員獲得50%減傷' } },
+      destiny_008: { title:'前排輸出', element:'S級／前排輸出', ultCd:4, normal:{ name:'大鬧一場', desc:'對敵方全體目標造成 100% 物理傷害並附加流血傷害(持續扣敵方5%的血量且無法回血)。' }, ultimate:{ name:'Ohana', desc:'將敵方一位轉變為自己隊友(僅限一位)；全隊獲得自身最大生命護盾；免疫下一次攻擊' }, passive:{ name:'四海一家', desc:'自身減傷20%、隊伍中有笨蛋或笨蛋小朋友時；自身獲得攻擊提升1000% 血量提升1000% 減傷提升50% 每回合恢復50%最大血量' } },
+      destiny_009: { title:'前排輸出', element:'S級／前排輸出', ultCd:3, normal:{ name:'暗影軍團', desc:'對敵方單體造成 150% 物理傷害並無視敵方防禦力' }, ultimate:{ name:'暗影領域', desc:'免疫下一次攻擊；對敵方單體造成 250% 物理傷害並無視敵方防禦力；自身恢復所造成傷害' }, passive:{ name:'暗影君王', desc:'自身獲得50%傷害增幅；隊伍中每死亡一名隊友自身獲得10%減傷(最高40%減傷)；隊伍中有勘勘時傷害增幅提升100%' } },
+      destiny_010: { title:'後排輸出', element:'S級／後排輸出', ultCd:4, normal:{ name:'溜溜球', desc:'對敵方單體目標造成 150% 魔攻傷害，並破除對方護盾' }, ultimate:{ name:'神速', desc:'對全體造成 220% 魔攻傷害，並降低目標 15% 攻擊（1 回合），並獲得50%閃避敵方攻擊。' }, passive:{ name:'殺手家族', desc:'自身獲得20%傷害增幅；敵方每死亡一名敵人自身獲得10%傷害增幅；隊伍中有小傑時自身傷害提高100%，且能復活一次' } },
+      destiny_011: { title:'坦克', element:'S級／坦克', ultCd:4, normal:{ name:'練', desc:'對敵方單體造成 120% 防禦傷害並自身獲得20%減傷' }, ultimate:{ name:'猜猜拳', desc:'獲得最大血量50%的護盾並對敵方一人造成 200% 防禦傷害並自身獲得50%減傷' }, passive:{ name:'制約與誓約', desc:'自身獲得減傷10%，當隊伍中有奇犽時且奇犽死亡，自身獲得全能力1000%增幅' } },
+      destiny_012: { title:'補師', element:'S級／補師', ultCd:5, normal:{ name:'哈基咪', desc:'全體存活隊友回血 130% 補血能力，最低血量隊友加 8% 最大生命護盾，免疫一次負面狀態。' }, ultimate:{ name:'哈基咪哈咪基', desc:'解除回血封鎖，全體回血 220%（溢補轉 50% 護盾），賦予 1 次免疫負面效果，每回合持續回血20%。' }, passive:{ name:'哈咪基', desc:'每回合結束時，回復全隊 5% 最大生命，自身死亡時復活一個死亡的隊友。' } },
+      destiny_013: { title:'補師', element:'S級／補師', ultCd:4, normal:{ name:'雙天結盾', desc:'全體存活隊友回血150%並獲得最大生命20%的護盾。' }, ultimate:{ name:'四天結盾', desc:'全體存活隊友回血200%並獲得最大生命50%的護盾；全隊免疫下一次攻擊；淨化所有負面狀態。' }, passive:{ name:'六天死盾', desc:'每回合結束時，回復全隊 5% 最大生命，使用三次大招時；大招變成為六天死盾:將敵方血量最多的敵人直接抹殺，同時自己也會死亡' } },
+      destiny_014: { title:'坦克', element:'S級／坦克', ultCd:4, normal:{ name:'喝酒喝酒', desc:'對敵方單體造成 150% 魔法傷害並將造成傷害20%回復自身血量 自身減傷20% 嘲諷對面。' }, ultimate:{ name:'半夜揪團', desc:'對敵方全體造成 150% 魔法傷害且獲得75%減傷(持續到整場遊戲)並將造成傷害50%回復自身血量' }, passive:{ name:'夜貓子', desc:'每回合恢復自身10%最大生命；如小狼在隊伍中，每回合恢復20%最大生命；如笨蛋在隊伍中，每回合自身扣血5%但傷害增幅增加50%' } },
+      destiny_015: { title:'後排輸出', element:'S級／後排輸出', ultCd:4, normal:{ name:'暗殺', desc:'對敵方單體造成 125% 魔法傷害，對敵方單體造成 75% 物理傷害，封鎖對方回血' }, ultimate:{ name:'死亡蓮花', desc:'對敵方全體造成200%魔攻傷害，每施放技能一次魔法攻擊力提升8%' }, passive:{ name:'殺手本能', desc:'對方生命低於50%傷害增幅100%' } },
+    };
+
+    const UR_SKILLS = {
+      '天然億': { title:'時空之神(全能力增加50%)', element:'神族／時空之神', ultCd:5, normal:{ name:'時間泯滅', desc:'單體造成 500% 真實傷害，並使目標下次無法攻擊。' }, ultimate:{ name:'空間泯滅', desc:'隨機斬殺 1 名敵人，並使敵方全體 1 回合攻擊、防禦及大招充能歸零。' }, passive:{ name:'時空神的祝福', desc:'全隊大招需求回合 -1、全隊 35% 閃避傷害；自身減傷 50%；隊伍全部死亡時會復活一次並對敵方全體造成500%真實傷害。' } },
+      '神靈普尼': { title:'神靈(全能力增加50%)', element:'神族／神靈', ultCd:5, normal:{ name:'天堂之門', desc:'全體造成 300% 魔攻傷害並封鎖回血。復活 1 名隊友、驅散敵方增益、敵方降傷 10%，全隊回血 20%（溢補轉護盾）並免疫 1 次負面效果。' }, ultimate:{ name:'神靈之光', desc:'移除全體目標增益與護盾，造成 450% 魔攻傷害並封鎖回血；附加每回合扣12.5%最大生命。' }, passive:{ name:'七層封印', desc:'1、虛無：開局全隊免疫一次攻擊 2、元素：全隊傷害增幅20% 3、能量:全隊攻擊時有20%機率在攻擊一次 4、生命:每回合全隊回血10% 5、輪迴:自身能復活1次 6、永恆:敵人全體能力降低10% 7、聖潔:自身無視所有負面效果' } },
+      '路西法': { title:'墮落之王(全能力增加50%)', element:'神族／墮落之王', ultCd:5, normal:{ name:'墮落天使', desc:'對全體造成 150% 真實傷害、降防 10%、禁回血，自身獲自身最大生命的護盾' }, ultimate:{ name:'墮落之王', desc:'對全體造成 200% 真實傷害、全隊再行動一次，並追加依全隊總攻擊計算的全體傷害。' }, passive:{ name:'墮落之語', desc:'開局對全體造成 50% 真實傷害；受擊時依護盾 10% 反擊；自身減傷50%；敵方低於 10% 生命斬殺。' } },
+      '狼狼': { title:'白神(全能力增加50%)', element:'神族／白神', ultCd:5, normal:{ name:'白色世界', desc:'對全體造成 200% 魔攻傷害；25%的機率混亂敵方；並吸收對方全能力10%。' }, ultimate:{ name:'白', desc:'對全體造成 300% 魔攻傷害；敵方50%機率混亂、禁回血、驅散護盾並受 10% 最大生命傷害；我方淨化並免疫下次傷害。' }, passive:{ name:'白神被動', desc:`開局全隊賦予免疫1次負面效果；全隊減傷80%(三回合)；敵方全體降低防禦力20%；全隊如低於50%最大生命立即恢復25%最大生命(僅限一次)；隊伍中有柯尼、迪安且存活時自身不會死亡。${HIDDEN_BOND_DESC_UR}` } },
+      '柯尼、迪安': { title:'神王(全能力增加50%)', element:'神族／神王', ultCd:5, normal:{ name:'神王領域', desc:'造成 300% 物理傷害；自身防禦 +100%、減傷 60% 、反彈10%所受到傷害並開啟嘲諷。' }, ultimate:{ name:'神王裁決', desc:'吸收對方全能力10%、防禦50%轉攻擊力並提升200%，對單體 1000% 物理傷害、再對敵方全體500%物理傷害。' }, passive:{ name:'神王血脈', desc:'全隊賦予造成傷害的50%回復自身生命；自身死亡時會剩1點血存活(三回合)並攻擊力上升50%；隊伍中有狼狼時時物理傷害轉為真實傷害並封鎖敵方回血。' } },
+      '奇怪的日安': { title:'怪怪人(全能力增加50%)', element:'神族／怪怪人', ultCd:5, normal:{ name:'我要告你', desc:'自身防禦 +120%，對敵方單體造成 155% 防禦傷害(物理傷害)，反彈100%所受到傷害並開啟嘲諷。' }, ultimate:{ name:'髒東西來囉', desc:'對敵方單體造成 205% 防禦傷害(物理傷害)，自身獲得減傷99%(一回合)；被攻擊時獲得攻擊者的全能力值並給予敵方每回合持續扣8%的最大生命；開啟嘲諷。' }, passive:{ name:'狐狸神的祝福', desc:`全隊最大生命提升100%；隊伍中每一個發動技能自身防禦力增加10%；自身死亡時會將能力值50%提供給全體存活的隊友。${HIDDEN_BOND_DESC_UR}` } },
+      'ㄉㄉㄉㄉ': { title:'ㄉㄉ(全能力增加50%)', element:'神族／ㄉㄉ', ultCd:5, normal:{ name:'空氣吉他plus', desc:'對敵方單體造成 175% 物理傷害並封鎖敵方回血並使目標下次無法攻擊。' }, ultimate:{ name:'歌舞律動', desc:'對敵方單體造成 300% 物理傷害，再對該目標造成150%物理傷害，無視目標防禦且驅散敵方增益、封鎖回血；敵方低於 20% 生命斬殺。' }, passive:{ name:'戰旗之神的祝福', desc:`攻擊目標為BOSS時，額外造成 1000% 傷害；敵方有一位敵人死亡自身獲得50%傷害增幅；如柏彥在隊伍中物理傷害轉變為真實傷害只要柏彥存活時自身不會死亡。${HIDDEN_BOND_DESC_UR}` } },
+      '笨蛋小朋友': { title:'小朋友(全能力增加50%)', element:'神族／小朋友', ultCd:5, normal:{ name:'賭徒心態', desc:'防禦/魔防50%轉攻擊力並提升100%；造成敵方單體 300% 物理傷害，並吸收對方防禦/魔防，自身減傷30%' }, ultimate:{ name:'操你媽逼起來嗨', desc:'將自身生命力變成1點且無法回血；自身不死(2回合)；全隊傷害增幅增加50%；造成敵方單體 500% 物理傷害並無視敵方防禦' }, passive:{ name:'笨蛋的祝福', desc:`自身血量越少傷害越高(每損失1%最大生命，傷害增幅增加10%，最高1000%)，敵方每有一位敵人死亡時自身獲得復活一次(每場戰鬥最多3次)；如賭神奕奕在隊伍中能將奕奕的全能力50%加入自身。${HIDDEN_BOND_DESC_UR}` } },
+      '賭神奕奕': { title:'賭神(全能力增加50%)', element:'神族／賭神', ultCd:5, normal:{ name:'崩盤', desc:'對敵方單體目標造成 200% 魔法傷害；並破除對方護盾並降低敵人防禦/魔防50%；每次發動技能傷害增加50%' }, ultimate:{ name:'ALLIN', desc:'獲得隊伍中隨機一位全能力50%，對敵方全體目標造成 499% 魔法傷害；並偷取敵方隨機一位敵人大招發動。' }, passive:{ name:'賭神的祝福', desc:`自身獲自身最大生命的護盾；護盾消失時對敵方造成50%魔法傷害；敵方每有一位敵人死亡再次獲得自身最大生命的護盾；如笨蛋小朋友在隊伍中，笨蛋小朋友存活時賭神奕奕不會受到任何傷害。${HIDDEN_BOND_DESC_UR}` } },
+      '純愛戰神柏彥': { title:'純愛戰神(全能力增加50%)', element:'神族／純愛戰神', ultCd:5, normal:{ name:'我可是純愛呢', desc:'對敵方單體目標造成 150% 魔法傷害；對敵方單體目標造成 150% 物理傷害；自身所造成傷害的75%會回血自身（溢補轉護盾）' }, ultimate:{ name:'真赝相爱', desc:'扣除隊伍中最強(目前血量最多)一位隊友5%現於生命，複製該隊有的大招並施放兩次' }, passive:{ name:'純愛戰神', desc:'自身減傷50%、自身攻擊力提升50%、自身免疫負面效果、自身每回合恢復50%最大生命、自身死亡時會復活一次、全隊死亡時會讓隨機一位隊友復活。' } }
+    };
+
+    const DESTINY_UR_BASE_STATS = {
+      '奇怪的日安':   { atk: 76,  def: 180, matk: 69,  mdef: 140, heal: 87,  maxHp: 2087, hits: 6 },
+      'ㄉㄉㄉㄉ':     { atk: 180, def: 90,  matk: 60,  mdef: 90,  heal: 80,  maxHp: 1957, hits: 8 },
+      '笨蛋小朋友':   { atk: 100, def: 180, matk: 50,  mdef: 180, heal: 50,  maxHp: 2027, hits: 6 },
+      '賭神奕奕':     { atk: 90,  def: 100, matk: 180, mdef: 100, heal: 50,  maxHp: 2088, hits: 7 },
+      '純愛戰神柏彥': { atk: 180, def: 90,  matk: 180, mdef: 90,  heal: 120, maxHp: 1800, hits: 8 },
+    };
+
+    function seededRand(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+    function buildPoolCharacters(poolKey, idStart, seedOffset) {
+      const list = [];
+      const urNames = poolKey === 'fate' ? UR_NAMES_FATE : UR_NAMES_DESTINY;
+      const sNames  = poolKey === 'fate' ? S_NAMES_FATE  : S_NAMES_DESTINY;
+      const groups = [
+        { rarity: 'UR', names: urNames },
+        { rarity: 'S',  names: sNames },
+        { rarity: 'A',  names: A_NAMES },
+        { rarity: 'B',  names: B_NAMES },
+        { rarity: 'C',  names: C_NAMES },
+        { rarity: 'D',  names: D_NAMES },
+      ];
+      let idCounter = idStart;
+      let idxInPool = 0;
+      for (const g of groups) {
+        g.names.forEach((name, idx) => {
+          idxInPool++;
+          const id = `${poolKey}_${String(idxInPool).padStart(3, '0')}`;
+          const rand = seededRand(idCounter * 977 + idx * 31 + seedOffset);
+          const role = g.rarity === 'S' ? (S_ROLE_BY_ID[id] || ROLES[idx % ROLES.length]) : (g.rarity === 'UR' ? '神族' : ROLES[idx % 4]);
+          const cfg = RARITY_CFG[g.rarity];
+          let baseStats;
+          if (g.rarity === 'UR' && DESTINY_UR_BASE_STATS[name]) {
+            baseStats = { ...DESTINY_UR_BASE_STATS[name] };
+          } else {
+            const raw = [
+              Math.min(120, Math.max(15, Math.round(35 + rand() * 75 * cfg.mult))),
+              Math.min(120, Math.max(15, Math.round(35 + rand() * 75 * cfg.mult))),
+              Math.min(120, Math.max(15, Math.round(35 + rand() * 75 * cfg.mult))),
+              Math.min(120, Math.max(15, Math.round(35 + rand() * 75 * cfg.mult))),
+              Math.min(120, Math.max(15, Math.round(35 + rand() * 75 * cfg.mult))),
+            ];
+            const hits = Math.max(1, Math.min(12, Math.round((g.rarity === 'UR' ? 8 : g.rarity === 'S' ? 6 : 2 + rand() * 5) * (role === '前排輸出' ? 1.5 : 1))));
+            baseStats = { atk: raw[0], def: raw[1], matk: raw[2], mdef: raw[3], heal: raw[4], hits };
+          }
+          const urMeta = g.rarity === 'UR' ? { theme: poolKey, palette: ['#fb7185', '#fde047', '#1e1b4b'], ultCd: 5 } : null;
+          list.push({
+            id,
+            pool: poolKey,
+            name,
+            rarity: g.rarity,
+            role,
+            urMeta,
+            palette: urMeta ? [...urMeta.palette] : [`hsl(${Math.round(rand() * 360)}, 78%, 56%)`, `hsl(${Math.round(rand() * 360)}, 85%, 70%)`, `hsl(${Math.round(rand() * 360)}, 45%, 28%)`],
+            baseStats
+          });
+          idCounter++;
+        });
+      }
+      return list;
+    }
+
+    const CHARACTERS = [
+      ...buildPoolCharacters('fate', 1, 0),
+      ...buildPoolCharacters('destiny', 101, 7919),
+    ];
+    const CHAR_MAP = Object.fromEntries(CHARACTERS.map(c => [c.id, c]));
+    function cloneCharTemplate(charId) {
+      const src = CHAR_MAP[charId] || CHARACTERS[0];
+      return { id: src.id, pool: src.pool, name: src.name, rarity: src.rarity, role: src.role, urMeta: src.urMeta ? { ...src.urMeta } : null, palette: [...src.palette], baseStats: { ...src.baseStats } };
+    }
+
+    function drawPixelSprite(canvas, char, size = 64, flipX = false) {
+      const ctx = canvas.getContext('2d'); canvas.width = size; canvas.height = size;
+      ctx.save(); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, size, size);
+      if (flipX) { ctx.translate(size, 0); ctx.scale(-1, 1); }
+      const [c1, c2, c3] = char.palette || ['#38bdf8', '#bae6fd', '#1e293b'];
+      const px = size / 12;
+      ctx.fillStyle = char.rarity === 'S' ? 'rgba(245,158,11,0.20)' : 'rgba(15,23,42,0.58)';
+      ctx.fillRect(0, 0, size, size);
+      const drawPx = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(Math.floor(x * px), Math.floor(y * px), Math.ceil(px), Math.ceil(px)); };
+      if (char.rarity === 'S') { drawPx(2, 1, '#fde047'); drawPx(9, 1, '#fde047'); drawPx(5, 0, '#f43f5e'); drawPx(6, 0, '#f43f5e'); }
+      for (let y = 2; y <= 9; y++) for (let x = 3; x <= 8; x++) drawPx(x, y, y <= 5 ? c2 : c1);
+      drawPx(4, 4, '#0f172a'); drawPx(7, 4, '#0f172a'); drawPx(4, 3, '#ffffff'); drawPx(7, 3, '#ffffff');
+      drawPx(4, 10, c3); drawPx(7, 10, c3);
+      ctx.restore();
+    }
+
+    function getCharArtSrc(char) {
+      if (char.rarity === 'UR') {
+        return (state.urArtData?.[char.id] || state.urArtData?.[char.name] || EMBEDDED_UR_ART[char.name] || '').trim();
+      }
+      if (char.rarity === 'S') {
+        return (state.sArtData?.[char.id] || EMBEDDED_S_ART_BY_ID[char.id] || '').trim();
+      }
+      return '';
+    }
+
+    function buildArtCandidates(src) {
+      if (!src || src.startsWith('data:') || !src.startsWith(GH_BASE)) return [src].filter(Boolean);
+      const m = src.match(/^(.*\/)([^/?]+)(\.(?:webp|jpg|jpeg|png))(\?.*)?$/i);
+      if (!m) return [src];
+      const [, prefix, base, ext, query = ''] = m;
+      const exts = [ext, '.webp', '.jpg', '.png'].filter((v, i, arr) => arr.findIndex(x => x.toLowerCase() === v.toLowerCase()) === i);
+      return exts.map(e => `${prefix}${base}${e}${query}`);
+    }
+
+    function renderSpriteInto(containerOrCanvas, char, size = 64, flipX = false) {
+      const src = getCharArtSrc(char);
+      const candidates = buildArtCandidates(src);
+      if (candidates.length) {
+        const img = document.createElement('img');
+        let idx = 0;
+        img.src = candidates[0]; img.alt = char.name;
+        img.className = 'pixel-sprite rounded object-contain bg-slate-950';
+        img.style.width = `${size}px`; img.style.height = `${size}px`;
+        img.style.transform = flipX ? 'scaleX(-1)' : 'none';
+        img.onerror = () => {
+          idx++;
+          if (idx < candidates.length) {
+            img.src = candidates[idx];
+            return;
+          }
+          const fallback = document.createElement('canvas');
+          fallback.className = 'pixel-sprite rounded';
+          drawPixelSprite(fallback, char, size, flipX);
+          img.replaceWith(fallback);
+        };
+        if (containerOrCanvas instanceof HTMLCanvasElement) containerOrCanvas.replaceWith(img);
+        else { containerOrCanvas.innerHTML = ''; containerOrCanvas.appendChild(img); }
+        return;
+      }
+      const canvas = containerOrCanvas instanceof HTMLCanvasElement ? containerOrCanvas : document.createElement('canvas');
+      canvas.className = 'pixel-sprite rounded'; drawPixelSprite(canvas, char, size, flipX);
+      if (!(containerOrCanvas instanceof HTMLCanvasElement)) { containerOrCanvas.innerHTML = ''; containerOrCanvas.appendChild(canvas); }
+    }
+
+    function fileToPixelDataUrl(file, targetSize = 128) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas'); c.width = targetSize; c.height = targetSize;
+            const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+            ctx.fillStyle = '#060914'; ctx.fillRect(0, 0, targetSize, targetSize);
+            ctx.drawImage(img, 0, 0, targetSize, targetSize);
+            resolve(c.toDataURL('image/png'));
+          };
+          img.onerror = reject; img.src = reader.result;
+        };
+        reader.onerror = reject; reader.readAsDataURL(file);
+      });
+    }
+
+    const CHAPTERS = [
+      { id: 1, name: '第一大關·星界序章', baseFruit: 5, stepFruit: 1, ticketReward: 10, enemyCount: 5, urBossCount: 1, diffs: [
+        { key: 'novice', name: '新手', rec: '0-5 等', power: 1.0, lv: 3 }, { key: 'easy', name: '簡單', rec: '5-10 等', power: 1.5, lv: 8 },
+        { key: 'normal', name: '普通', rec: '10-20 等', power: 2.3, lv: 15 }, { key: 'hard', name: '困難', rec: '20-30 等', power: 3.4, lv: 25 },
+        { key: 'limit', name: '極限', rec: '30-50 等', power: 5.2, lv: 40 },
+      ]},
+      { id: 2, name: '第二大關·神域裂隙', baseFruit: 10, stepFruit: 3, ticketReward: 20, enemyCount: 5, urBossCount: 1, diffs: [
+        { key: 'novice', name: '新手', rec: '10-20 等', power: 3.0, lv: 16 }, { key: 'easy', name: '簡單', rec: '20-30 等', power: 4.5, lv: 26 },
+        { key: 'normal', name: '普通', rec: '30-40 等', power: 6.5, lv: 36 }, { key: 'hard', name: '困難', rec: '40-50 等', power: 9.0, lv: 46 },
+        { key: 'limit', name: '極限', rec: '60-70 等', power: 13.0, lv: 65 },
+      ]},
+      { id: 3, name: '第三大關·萬神終焉', baseFruit: 20, stepFruit: 5, ticketReward: 30, enemyCount: 5, urBossCount: 1, diffs: [
+        { key: 'novice', name: '新手', rec: '30-40 等', power: 8.5, lv: 36 }, { key: 'easy', name: '簡單', rec: '40-50 等', power: 11.5, lv: 46 },
+        { key: 'normal', name: '普通', rec: '50-60 等', power: 15.5, lv: 56 }, { key: 'hard', name: '困難', rec: '70-80 等', power: 21.0, lv: 75 },
+        { key: 'limit', name: '極限', rec: '90-99 等', power: 30.0, lv: 95 },
+      ]},
+      { id: 4, name: '第四大關·時空迴廊', baseFruit: 30, stepFruit: 7, ticketReward: 40, enemyCount: 5, urBossCount: 2, diffs: [
+        { key: 'novice', name: '新手', rec: '40-50 等', power: 14.0, lv: 45 }, { key: 'easy', name: '簡單', rec: '50-60 等', power: 18.5, lv: 55 },
+        { key: 'normal', name: '普通', rec: '70-80 等', power: 25.0, lv: 75 }, { key: 'hard', name: '困難', rec: '80-90 等', power: 33.0, lv: 85 },
+        { key: 'limit', name: '極限', rec: '99等 (敵105)', power: 46.0, lv: 105 },
+      ]},
+      { id: 5, name: '第五大關·混沌神殿', baseFruit: 45, stepFruit: 10, ticketReward: 55, enemyCount: 5, urBossCount: 2, diffs: [
+        { key: 'novice', name: '新手', rec: '50-60 等', power: 21.0, lv: 55 }, { key: 'easy', name: '簡單', rec: '70-80 等', power: 28.0, lv: 75 },
+        { key: 'normal', name: '普通', rec: '90-99 等', power: 38.0, lv: 95 }, { key: 'hard', name: '困難', rec: '99等 (敵105)', power: 50.0, lv: 105 },
+        { key: 'limit', name: '極限', rec: '99等 (敵110)', power: 66.0, lv: 110 },
+      ]},
+      { id: 6, name: '第六大關·創世彼岸', baseFruit: 65, stepFruit: 14, ticketReward: 75, enemyCount: 5, urBossCount: 2, diffs: [
+        { key: 'novice', name: '新手', rec: '60-70 等', power: 31.0, lv: 65 }, { key: 'easy', name: '簡單', rec: '80-90 等', power: 42.0, lv: 85 },
+        { key: 'normal', name: '普通', rec: '90-99 等', power: 56.0, lv: 95 }, { key: 'hard', name: '困難', rec: '99等 (敵110)', power: 74.0, lv: 110 },
+        { key: 'limit', name: '極限', rec: '99等 (敵120)', power: 98.0, lv: 120 },
+      ]},
+      { id: 7, name: '第七大關·永恆深淵', baseFruit: 85, stepFruit: 18, ticketReward: 95, enemyCount: 6, urBossCount: 2, diffs: [
+        { key: 'novice', name: '新手', rec: '70-80 等', power: 36.0, lv: 75 }, { key: 'easy', name: '簡單', rec: '80-90 等', power: 48.0, lv: 85 },
+        { key: 'normal', name: '普通', rec: '90-99 等', power: 64.0, lv: 95 }, { key: 'hard', name: '困難', rec: '99等 (敵115)', power: 82.0, lv: 115 },
+        { key: 'limit', name: '極限', rec: '99等 (敵125)', power: 99.0, lv: 125 },
+      ]},
+      { id: 8, name: '第八大關·命運王座', baseFruit: 110, stepFruit: 22, ticketReward: 120, enemyCount: 7, urBossCount: 2, diffs: [
+        { key: 'novice', name: '新手', rec: '80-90 等', power: 42.0, lv: 85 }, { key: 'easy', name: '簡單', rec: '90-99 等', power: 55.0, lv: 95 },
+        { key: 'normal', name: '普通', rec: '99等 (敵115)', power: 71.0, lv: 115 }, { key: 'hard', name: '困難', rec: '99等 (敵125)', power: 88.0, lv: 125 },
+        { key: 'limit', name: '極限', rec: '99等 (敵130)', power: 99.6, lv: 130 },
+      ]},
+      { id: 9, name: '第九大關·起源終章', baseFruit: 140, stepFruit: 28, ticketReward: 150, enemyCount: 8, urBossCount: 2, diffs: [
+        { key: 'novice', name: '新手', rec: '90-99 等', power: 48.0, lv: 95 }, { key: 'easy', name: '簡單', rec: '99等 (敵115)', power: 62.0, lv: 115 },
+        { key: 'normal', name: '普通', rec: '99等 (敵120)', power: 78.0, lv: 120 }, { key: 'hard', name: '困難', rec: '99等 (敵125)', power: 93.0, lv: 125 },
+        { key: 'limit', name: '極限', rec: '99等 (敵150)', power: 100.0, lv: 150 },
+      ]},
+    ];
+
+    function isChapterUnlocked(chId) { if (chId <= 1) return true; return !!state.cleared[`${chId - 1}_easy`]; }
+    function fruitCostForLevel(lv) { return lv < 10 ? 1 : lv < 20 ? 2 : lv < 30 ? 3 : lv < 40 ? 4 : lv < 50 ? 5 : lv < 60 ? 6 : lv < 80 ? 7 : lv < 90 ? 8 : 10; }
+    function calcUpgradePlan(currentLv, maxSteps, availableFruits) {
+      let lv = currentLv, spent = 0, steps = 0;
+      while (lv < 99 && steps < maxSteps) { const c = fruitCostForLevel(lv); if (availableFruits >= 0 && spent + c > availableFruits) break; spent += c; lv++; steps++; }
+      return { targetLv: lv, spent, steps };
+    }
+    function getEffectiveStats(charId, level) {
+      const c = CHAR_MAP[charId] || CHARACTERS[0], lv = Math.max(1, Math.min(160, Number(level) || 1)), lvMult = 1 + (lv - 1) * 0.25;
+      const isUr = c.rarity === 'UR';
+      const rm = isUr ? 1.0 : (c.role === '綜合' ? 1.2 : 1.0);
+      const roleTank = isUr ? 1 : (c.role === '坦克' ? 1.5 : rm);
+      const roleMage = isUr ? 1 : (c.role === '後排輸出' ? 1.5 : rm);
+      const roleHeal = isUr ? 1 : (c.role === '補師' ? 1.5 : rm);
+      const roleHits = isUr ? 1 : (c.role === '前排輸出' ? 1.5 : rm);
+      const deity = isUr ? 1.5 : 1;
+      return {
+        type: isUr ? '神族' : '一般族',
+        atk: Math.round(c.baseStats.atk * lvMult * rm * deity),
+        def: Math.round(c.baseStats.def * lvMult * roleTank * deity),
+        matk: Math.round(c.baseStats.matk * lvMult * roleMage * deity),
+        mdef: Math.round(c.baseStats.mdef * lvMult * roleTank * deity),
+        heal: Math.round(c.baseStats.heal * lvMult * roleHeal * deity),
+        hits: Math.max(1, Math.min(18, Math.round(c.baseStats.hits * roleHits * deity))),
+        maxHp: Math.round((450 + c.baseStats.def * 8 + lv * 110) * roleTank * deity),
+      };
+    }
+
+    const STORAGE_KEY = 'wolf_legend_save_v19_dual_bonds';
+    let state = {
+      tickets: 10, fruits: 250,
+      pityByPool: { fate: 0, destiny: 0 },
+      activePool: 'fate',
+      owned: { fate_036: 1, fate_061: 1, fate_086: 1 },
+      levels: { fate_036: 3, fate_061: 3, fate_086: 3 },
+      talents: { physAtk:1, magAtk:1, physDef:1, magDef:1, maxHp:1, dodge:1, dr:1, regen:1, extraHits:1, bossDmg:1 },
+      grid: { 3: 'fate_036', 4: 'fate_061', 6: 'fate_086' },
+      boostCell: 6,
+      cleared: {}, selectedChapter: 1, selectedDiffIdx: 0, selectedCharId: 'fate_010',
+      deployCharId: null, showDebug: false,
+      urArtData: { ...EMBEDDED_UR_ART },
+      sArtData:  { ...EMBEDDED_S_ART_BY_ID },
+    };
+    let activeEnemyGrid = {}, activePlayerGrid = null, battleRunning = false, battleSpeed = 1, battleAbort = false;
+
+    function syncArtFromState() {
+      if (!state.urArtData || typeof state.urArtData !== 'object') state.urArtData = {};
+      if (!state.sArtData  || typeof state.sArtData  !== 'object') state.sArtData  = {};
+      if (!state.pityByPool || typeof state.pityByPool !== 'object') state.pityByPool = { fate: 0, destiny: 0 };
+      if (!state.talents   || typeof state.talents   !== 'object') state.talents   = {};
+      TALENT_ITEMS.forEach(it => { state.talents[it.key] = Math.min(99, Math.max(1, Number(state.talents[it.key]) || 1)); });
+      ALL_UR_NAMES.forEach(name => {
+        const fixed = (EMBEDDED_UR_ART[name] || '').trim();
+        const cur = (state.urArtData[name] || '').trim();
+        state.urArtData[name] = cur.startsWith('data:') ? cur : fixed;
+        UR_ART_MAP[name] = { dataUrl: state.urArtData[name] };
+      });
+      Object.entries(EMBEDDED_S_ART_BY_ID).forEach(([id, url]) => {
+        const cur = (state.sArtData[id] || '').trim();
+        state.sArtData[id] = cur.startsWith('data:') ? cur : url;
+        S_ART_MAP[id] = { dataUrl: state.sArtData[id] };
+      });
+    }
+    function saveLocal() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
+    function loadLocal() {
+      try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) state = { ...state, ...JSON.parse(raw) }; } catch {}
+      state.boostCell = Math.min(9, Math.max(1, Number(state.boostCell) || 6));
+      if (!['fate', 'destiny'].includes(state.activePool)) state.activePool = 'fate';
+      syncArtFromState();
+    }
+    function toast(msg, color = 'border-sky-400 text-white') { const el = document.createElement('div'); el.className = `pixel-card border-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-950 ${color}`; el.textContent = msg; document.getElementById('toastBox').appendChild(el); setTimeout(() => el.remove(), 2600); }
+
+    function rollOne(poolKey = state.activePool) {
+      const poolChars = CHARACTERS.filter(c => c.pool === poolKey);
+      state.pityByPool[poolKey] = (Number(state.pityByPool[poolKey]) || 0) + 1;
+      let picked = null, triggeredPity = false;
+      if (state.pityByPool[poolKey] >= 1000) {
+        const unowned = poolChars.filter(c => !state.owned[c.id]);
+        if (unowned.length) { picked = unowned[Math.floor(Math.random() * unowned.length)]; triggeredPity = true; }
+        state.pityByPool[poolKey] = 0;
+      }
+      if (!picked) {
+        const r = Math.random(); let acc = 0, rarity = 'D';
+        for (const k of ['UR', 'S', 'A', 'B', 'C', 'D']) { acc += RARITY_CFG[k].rate; if (r <= acc) { rarity = k; break; } }
+        const subPool = poolChars.filter(c => c.rarity === rarity);
+        picked = subPool[Math.floor(Math.random() * subPool.length)];
+      }
+      const isNew = !state.owned[picked.id];
+      let fruitGain = 0;
+      if (isNew) { state.owned[picked.id] = 1; }
+      else {
+        state.owned[picked.id] = (state.owned[picked.id] || 0) + 1;
+        fruitGain = RARITY_CFG[picked.rarity]?.dupFruit || 1;
+        state.fruits = (Number(state.fruits) || 0) + fruitGain;
+      }
+      if (!state.levels[picked.id]) state.levels[picked.id] = 1;
+      return { char: picked, isNew, triggeredPity, fruitGain };
+    }
+
+    function performPull(count) {
+      if (state.tickets < count) return toast(`抽卡券不足（需要 ${count} 張）！`, 'border-rose-400 text-rose-200');
+      state.tickets -= count;
+      const results = []; let totalDupFruit = 0;
+      for (let i = 0; i < count; i++) { const res = rollOne(state.activePool); totalDupFruit += res.fruitGain || 0; results.push(res); }
+      saveLocal(); renderHeader(); renderDeployStrip();
+      const wrap = document.getElementById('gachaResults'); wrap.innerHTML = '';
+      results.forEach(({ char, isNew, triggeredPity, fruitGain }) => {
+        const card = document.createElement('div'); card.className = `pixel-card rarity-${char.rarity} rounded-xl p-2 text-center space-y-1`;
+        const artBox = document.createElement('div'); artBox.className = 'mx-auto flex justify-center mb-1';
+        if (char.rarity === 'UR') artBox.classList.add('ur-art-frame'); else if (char.rarity === 'S') artBox.classList.add('s-art-frame');
+        renderSpriteInto(artBox, char, 88, false); card.appendChild(artBox);
+        card.insertAdjacentHTML('beforeend', `<div class="flex items-center justify-center gap-1 flex-wrap"><span class="badge-${char.rarity} text-[10px] font-black px-1.5 rounded">${char.rarity}</span>${isNew ? '<span class="bg-rose-500 text-white text-[10px] px-1 rounded font-bold">NEW</span>' : `<span class="bg-emerald-700 text-emerald-100 text-[10px] px-1 rounded font-bold">+${fruitGain}🍎</span>`}${triggeredPity ? '<span class="bg-fuchsia-600 text-white text-[10px] px-1 rounded font-bold">保底</span>' : ''}</div><div class="font-black text-xs truncate">${char.name}</div>`);
+        wrap.appendChild(card);
+      });
+      toast(totalDupFruit > 0 ? `完成 ${count} 連抽！重複轉換 🍎+${totalDupFruit}` : `完成 ${count} 連抽！`, 'border-amber-400 text-amber-200');
+    }
+
+    function buildEnemyTeam(chapter, diffIdx) {
+      const ch = CHAPTERS.find(c => c.id === (typeof chapter === 'number' ? chapter : chapter.id)) || CHAPTERS[0];
+      const diff = ch.diffs[diffIdx] || ch.diffs[0];
+      const isLimit = diff.key === 'limit';
+      const targetCount = Math.min(8, Math.max(5, ch.enemyCount || 5));
+      const bossCount = isLimit ? (ch.urBossCount || 1) : 0;
+      const enemies = {};
+      const slots = [0, 3, 6, 4, 7, 1, 2, 5].slice(0, targetCount);
+      const bossSlots = [4, 7, 3];
+      const urPool = CHARACTERS.filter(c => c.rarity === 'UR');
+      const shuffledUr = urPool.slice().sort(() => Math.random() - 0.5);
+      let bossAssigned = 0;
+
+      slots.forEach((slot, i) => {
+        const isUrBoss = isLimit && bossAssigned < bossCount && (bossSlots.includes(slot) || i >= targetCount - bossCount);
+        const base = isUrBoss
+          ? shuffledUr[bossAssigned % shuffledUr.length]
+          : CHARACTERS[5 + ((ch.id * 17 + diffIdx * 7 + i * 13 + Math.floor(Math.random() * 5)) % 95)];
+        if (isUrBoss) bossAssigned++;
+        const char = cloneCharTemplate(base.id);
+        const st = getEffectiveStats(char.id, diff.lv);
+        const scale = Math.max(0.45, Math.min(100, diff.power) * (isUrBoss ? 0.34 : 0.24));
+        const maxHp = Math.max(180, Math.round(st.maxHp * scale));
+        enemies[slot] = {
+          pos: slot, charId: char.id, char, level: diff.lv, isUrBoss, alive: true,
+          hp: maxHp, maxHp,
+          atk: Math.round(st.atk * scale), def: Math.round(st.def * scale),
+          matk: Math.round(st.matk * scale), mdef: Math.round(st.mdef * scale),
+          heal: Math.round(st.heal * scale), extraHits: 0, dodge: 0, regen: 0, bossDmg: 0,
+          shield: 0, maxShield: 0, skillCount: 0, ultCount: 0, taunt: isUrBoss, edgeStacks: 0, emberUsed: false,
+          bleedTurns: 0, bleedRatio: 0, permDr: 0, tempDr: 0, dmgBoost: 1,
+          puniDotTurns: 0, puniDotRatio: 0, immuneDebuff: false,
+          urReviveUsed: false, hiddenBondReviveUsed: false, wolfHalfHealUsed: false, kingUndyingTurns: 0,
+          destinyRevives: 3, pureLoveRevived: false, noHealTurns: 0, foxBuffUsed: false,
+          sReviveUsed: false, sHotTurns: 0, sHotRatio: 0, sNightDr: 0
+        };
+      });
+      return enemies;
+    }
+
+    function getPlayerCombatGrid() {
+      const map = {};
+      const entries = Object.entries(state.grid || {}).filter(([, charId]) => !!CHAR_MAP[charId]);
+      const presentNames = new Set(entries.map(([, id]) => CHAR_MAP[id].name));
+      const hasSHiddenBond = S_HIDDEN_SET.every(n => presentNames.has(n));
+      const hasURHiddenBond = UR_HIDDEN_SET.every(n => presentNames.has(n));
+      const hasAnyBond = hasSHiddenBond || hasURHiddenBond;
+      const tb = getTalentBonuses();
+      const foxAliveBoost = entries.some(([, id]) => CHAR_MAP[id].name === '奇怪的日安') ? 1.0 : 0.0;
+
+      for (const [k, charId] of entries) {
+        const pos = Number(k);
+        const buff = getCellBuff(pos, state.boostCell);
+        const char = cloneCharTemplate(charId), lv = state.levels[charId] || 1, st = getEffectiveStats(charId, lv);
+        const bondAtk = hasAnyBond ? 11 : 1;
+        const bondHp  = hasAnyBond ? 11 : 1;
+        const bondDr  = hasAnyBond ? 0.8 : 0;
+        const bondRegen = hasAnyBond ? 0.2 : 0;
+
+        const maxHp = Math.round(st.maxHp * (1 + buff.hpPct + buff.allPct + tb.maxHpPct + foxAliveBoost) * bondHp);
+        const isPureLove = char.name === '純愛戰神柏彥';
+        const isGambler = char.name === '賭神奕奕';
+        const shieldInit = isGambler ? maxHp : 0;
+        const isStitch = char.id === 'destiny_008';
+        const isMaple  = char.id === 'destiny_006';
+        const isGon    = char.id === 'destiny_011';
+        const isLucario= char.id === 'destiny_007';
+        const isJinwoo = char.id === 'destiny_009';
+        const isKillua = char.id === 'destiny_010';
+        const isShizuki= char.id === 'destiny_014';
+
+        const stitchBond = isStitch && (presentNames.has('笨蛋') || presentNames.has('笨蛋小朋友'));
+        const dmgBoostInit =
+          (isLucario ? 1.5 : 1) *
+          (isJinwoo ? (presentNames.has('勘勘') ? 2.5 : 1.5) : 1) *
+          (isKillua ? (presentNames.has('小傑') ? 2.2 : 1.2) : 1) *
+          (stitchBond ? 11 : 1);
+        const hpMultStitch = stitchBond ? 11 : 1;
+        const drInit =
+          (isStitch ? (stitchBond ? 0.70 : 0.20) : 0) +
+          (isGon ? 0.10 : 0) +
+          (isShizuki ? 0.20 : 0);
+
+        map[pos] = {
+          pos, charId, char, level: lv, alive: true,
+          hp: Math.round(maxHp * hpMultStitch), maxHp: Math.round(maxHp * hpMultStitch),
+          atk: Math.round(st.atk * (1 + buff.atkPct + buff.allPct + tb.physAtkPct) * bondAtk * (isPureLove ? 1.5 : 1) * (stitchBond ? 11 : 1)),
+          def: Math.round(st.def * (1 + buff.allPct + tb.physDefPct)),
+          matk: Math.round(st.matk * (1 + buff.matkPct + buff.allPct + tb.magAtkPct) * bondAtk),
+          mdef: Math.round(st.mdef * (1 + buff.allPct + tb.magDefPct)),
+          heal: Math.round(st.heal * (1 + buff.allPct)),
+          extraHits: buff.extraHits + tb.extraHits,
+          dodge: Math.min(0.75, tb.dodgePct),
+          regen: tb.regenPct + (isPureLove ? 0.50 : 0) + (stitchBond ? 0.50 : 0),
+          bossDmg: tb.bossDmgPct,
+          posBuff: buff,
+          shield: shieldInit, maxShield: shieldInit, skillCount: 0, ultCount: 0, taunt: char.name === '日安' || isShizuki,
+          edgeStacks: 0, emberUsed: false,
+          bleedTurns: 0, bleedRatio: 0,
+          permDr: Math.min(0.88, bondDr + buff.drAdd + tb.drPct + (isPureLove ? 0.50 : 0) + drInit), tempDr: 0, dmgBoost: dmgBoostInit,
+          hiddenBondRegen: bondRegen,
+          hasSHiddenBond, hasURHiddenBond,
+          immuneDebuff: hasAnyBond || char.name === '神靈普尼' || isPureLove,
+          puniDotTurns: 0, puniDotRatio: 0,
+          urReviveUsed: false, hiddenBondReviveUsed: false, wolfHalfHealUsed: false, kingUndyingTurns: 0,
+          destinyRevives: 3, pureLoveRevived: false, noHealTurns: 0, foxBuffUsed: false,
+          sReviveUsed: false, sHotTurns: 0, sHotRatio: 0, sNightDr: 0,
+          isMaple, isGon, isStitch, isJinwoo, isKillua, isShizuki
+        };
+      }
+      return map;
+    }
+
+    function addShield(unit, amount) {
+      if (!unit || unit.hp <= 0 || amount <= 0) return;
+      unit.shield = (unit.shield || 0) + Math.round(amount);
+      unit.maxShield = Math.max(unit.maxShield || 0, unit.shield, Math.round(unit.maxHp * 0.5));
+    }
+
+    function renderSingleGrid(containerId, side, unitsMap, isPlayerInteractive) {
+      const wrap = document.getElementById(containerId); wrap.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        const u = unitsMap?.[i] || null;
+        const pBuff = isPlayerInteractive ? getCellBuff(i, state.boostCell) : null;
+        cell.dataset.side = side; cell.dataset.cell = String(i);
+        cell.className = `grid-cell rounded-xl p-1.5 flex flex-col items-center justify-between ${u ? 'occupied' : ''} ${u?.isUrBoss ? 'boss-ur' : ''} ${u && u.hp <= 0 ? 'defeated' : ''} ${pBuff?.isBoosted ? 'boosted-cell' : ''}`;
+        if (isPlayerInteractive) {
+          cell.draggable = !!u;
+          cell.addEventListener('dragstart', e => { if (u && !battleRunning) e.dataTransfer.setData('text/plain', JSON.stringify({ fromGrid: i, charId: u.charId })); });
+          cell.addEventListener('dragover', e => { e.preventDefault(); cell.classList.add('drag-over'); });
+          cell.addEventListener('dragleave', () => cell.classList.remove('drag-over'));
+          cell.addEventListener('drop', e => { e.preventDefault(); cell.classList.remove('drag-over'); if (!battleRunning) handleDropToGrid(i, JSON.parse(e.dataTransfer.getData('text/plain'))); });
+          cell.addEventListener('click', () => { if (!battleRunning) handleClickGrid(i); });
+        }
+        if (u) {
+          const skInfo = getSkillDetails(u.char);
+          const ultCd = skInfo.ultCd;
+          const pipMod = u.skillCount % ultCd;
+          const hpPct = Math.max(0, Math.min(100, (u.hp / u.maxHp) * 100));
+          const shieldAmt = Math.max(0, u.shield || 0);
+          const shieldPct = shieldAmt > 0 ? Math.max(6, Math.min(100, (shieldAmt / Math.max(u.maxShield || u.maxHp, shieldAmt)) * 100)) : 0;
+          const roleLabel = u.char.rarity === 'UR' ? '神族' : u.char.role.slice(0, 2);
+          const buffBadge = pBuff ? `<span class="text-[8px] px-1 rounded ${pBuff.isBoosted ? 'bg-amber-400 text-slate-950 font-black' : 'bg-sky-950 text-sky-200 border border-sky-500/40'}">${pBuff.isBoosted ? '2X ' : ''}${pBuff.shortLabel}</span>` : '';
+          cell.insertAdjacentHTML('beforeend', `<div class="w-full flex items-center justify-between gap-0.5 text-[9px]"><span class="badge-${u.char.rarity} px-1 rounded font-black">${u.isUrBoss ? 'BOSS UR' : u.char.rarity}</span>${buffBadge}<span class="text-slate-300">${roleLabel}</span></div>`);
+          const artBox = document.createElement('div'); artBox.className = 'my-0.5 flex justify-center';
+          renderSpriteInto(artBox, u.char, 46, side === 'enemy'); cell.appendChild(artBox);
+          cell.insertAdjacentHTML('beforeend', `
+            <div class="w-full space-y-0.5">
+              <div class="flex justify-between text-[9px] font-bold"><span class="truncate max-w-[66%]">${u.char.name}</span><span class="text-amber-300">Lv.${u.level}</span></div>
+              <div class="space-y-0.5 bg-slate-950/90 p-1 rounded border border-white/10">
+                <div class="flex items-center justify-between text-[8px] text-cyan-200 font-bold leading-none"><span>🛡️ 護盾</span><span>${shieldAmt}</span></div>
+                <div class="w-full h-1.5 bg-slate-900 rounded overflow-hidden"><div class="h-full bg-gradient-to-r from-cyan-400 to-sky-300" style="width:${shieldPct}%"></div></div>
+                <div class="w-full h-2 bg-slate-900 rounded overflow-hidden"><div class="h-full ${side === 'enemy' ? 'bg-rose-500' : 'bg-emerald-400'}" style="width:${hpPct}%"></div></div>
+              </div>
+              <div class="flex items-center justify-between text-[8px] text-slate-300"><span>❤️ ${u.hp}/${u.maxHp}</span><span class="flex gap-0.5">${Array.from({ length: ultCd }).map((_, idx) => `<span class="pip ${idx < pipMod ? 'active' : ''}"></span>`).join('')}</span></div>
+            </div>
+          `);
+        } else {
+          const hint = pBuff ? `<span class="text-[9px] ${pBuff.isBoosted ? 'text-amber-300 font-black' : 'text-sky-300/80'}">${pBuff.isBoosted ? '⚡2X ' : ''}${pBuff.shortLabel}</span>` : '<span>.</span>';
+          cell.innerHTML = `<span class="text-[9px] text-slate-600 font-mono self-start">${side === 'enemy' ? 'E' : 'P'}${i + 1}</span><span class="text-[10px] text-slate-600 font-bold">空位</span>${hint}`;
+        }
+        wrap.appendChild(cell);
+      }
+    }
+
+    function renderBattleGrid(p = null, e = null) {
+      renderSingleGrid('playerGrid', 'ally', p || activePlayerGrid || getPlayerCombatGrid(), true);
+      renderSingleGrid('enemyGrid', 'enemy', e || activeEnemyGrid || {}, false);
+    }
+
+    function appendLog(msg, cls = 'text-slate-300') { const log = document.getElementById('battleLog'); const d = document.createElement('div'); d.className = cls; d.textContent = msg; log.appendChild(d); log.scrollTop = log.scrollHeight; }
+    function spawnFloat(cellEl, text, color = '#fde047') { if (!cellEl) return; const el = document.createElement('div'); el.className = 'float-text'; el.style.color = color; el.textContent = text; cellEl.appendChild(el); setTimeout(() => el.remove(), 950); }
+    const sleep = ms => new Promise(r => setTimeout(r, ms / battleSpeed));
+
+    function resetArenaState(logMsg = null) {
+      const ch = CHAPTERS.find(c => c.id === state.selectedChapter) || CHAPTERS[0];
+      activeEnemyGrid = buildEnemyTeam(ch, state.selectedDiffIdx);
+      activePlayerGrid = getPlayerCombatGrid();
+      renderBattleGrid(activePlayerGrid, activeEnemyGrid);
+      if (logMsg) appendLog(logMsg, 'text-sky-300');
+    }
+
+    async function startAutoBattle() {
+      if (battleRunning) return;
+      const pGrid = getPlayerCombatGrid();
+      if (!Object.keys(pGrid).length) return toast('請先在 9 宮格放入至少 1 位角色！', 'border-rose-400 text-rose-200');
+      const ch = CHAPTERS.find(c => c.id === state.selectedChapter) || CHAPTERS[0];
+      const diff = ch.diffs[state.selectedDiffIdx] || ch.diffs[0];
+      const eGrid = buildEnemyTeam(ch, state.selectedDiffIdx);
+      activePlayerGrid = pGrid; activeEnemyGrid = eGrid;
+      battleRunning = true; battleAbort = false;
+      document.getElementById('btnStartBattle').disabled = true; document.getElementById('btnResetEnemy').disabled = true; document.getElementById('btnStopBattle').disabled = false;
+      document.getElementById('battleLog').innerHTML = '';
+      appendLog(`⚔️ 戰鬥開始：${ch.name} - ${diff.name}（2倍格：第${state.boostCell}格）`, 'text-amber-300 font-bold');
+
+      const initSideBuffs = (grid, foes, sideLabel) => {
+        const team = Object.values(grid);
+        const names = new Set(team.map(x => x.char.name));
+        if (names.has('笨蛋小朋友') && names.has('賭神奕奕')) {
+          const kid = team.find(x => x.char.name === '笨蛋小朋友');
+          const god = team.find(x => x.char.name === '賭神奕奕');
+          if (kid && god) { kid.atk += Math.round(god.atk * 0.5); kid.def += Math.round(god.def * 0.5); kid.matk += Math.round(god.matk * 0.5); kid.mdef += Math.round(god.mdef * 0.5); }
+        }
+        if (names.has('ㄉㄉㄉㄉ') && names.has('柏彥')) { team.forEach(x => { if (x.char.name === 'ㄉㄉㄉㄉ') x.physToTrue = true; }); }
+        if (S_HIDDEN_SET.every(n => names.has(n))) {
+          team.forEach(x => { x.immuneDebuff = true; x.hiddenBondReviveUsed = false; });
+          appendLog(`🌟 ${sideLabel} S級五人同心隱藏被動啟動（全隊可復活1次）！`, 'text-amber-200 font-black');
+        }
+        if (UR_HIDDEN_SET.every(n => names.has(n))) {
+          team.forEach(x => { x.immuneDebuff = true; x.hiddenBondReviveUsed = false; });
+          appendLog(`🔱 ${sideLabel} 天命UR五人同心隱藏被動啟動（全隊可復活1次／6人陣容）！`, 'text-fuchsia-200 font-black');
+        }
+        if (names.has('神靈普尼')) { team.forEach(x => { x.immuneNext = true; x.immuneDebuff = true; }); Object.values(foes).forEach(f => { f.atk = Math.round(f.atk * 0.9); f.def = Math.round(f.def * 0.9); f.matk = Math.round(f.matk * 0.9); }); }
+        if (names.has('狼狼')) { team.forEach(x => { x.immuneNext = true; x.wolfDrTurns = 3; }); Object.values(foes).forEach(f => { if (!f.immuneDebuff) f.def = Math.round(f.def * 0.8); }); }
+        if (names.has('路西法')) { const lucy = team.find(x => x.char.name === '路西法'); if (lucy) { lucy.permDr = Math.max(lucy.permDr || 0, 0.50); Object.values(foes).forEach(f => { if (f.hp > 0) f.hp = Math.max(1, f.hp - Math.round(lucy.atk * 0.5)); }); } }
+        const lucario = team.find(x => x.charId === 'destiny_007');
+        if (lucario) {
+          const richest = team.slice().sort((a, b) => b.maxHp - a.maxHp)[0];
+          if (richest) richest.permDr = Math.min(0.92, (richest.permDr || 0) + 0.50);
+        }
+      };
+
+      initSideBuffs(pGrid, eGrid, '我方');
+      initSideBuffs(eGrid, pGrid, '敵方');
+
+      const alive = grid => Object.entries(grid).filter(([, x]) => x.hp > 0);
+      const onEnemyDeath = (grid, deadCharId, foesGrid) => {
+        Object.values(grid).forEach(x => {
+          if (x.hp > 0 && x.charId !== deadCharId) {
+            if (x.char.name === 'ㄉㄉ' || x.char.name === 'ㄉㄉㄉㄉ') x.dmgBoost = (x.dmgBoost || 1) + 0.5;
+            if (x.char.id === 'destiny_010') x.dmgBoost = (x.dmgBoost || 1) + 0.10;
+            if (x.char.name === '賭神奕奕') addShield(x, x.maxHp);
+            if (x.char.name === '笨蛋小朋友' && (x.destinyRevives || 0) > 0) x.destinyRevives -= 1;
+          }
+        });
+        if (foesGrid) {
+          Object.values(foesGrid).forEach(f => {
+            if (f.hp <= 0 && f.char.name === '笨蛋小朋友' && (f.destinyRevives || 0) > 0) {
+              f.destinyRevives -= 1;
+              f.hp = Math.max(1, Math.round(f.maxHp * 0.5));
+              appendLog(`🎈 笨蛋小朋友觸發復活（剩餘 ${f.destinyRevives} 次）`, 'text-amber-300 font-bold');
+            }
+          });
+        }
+      };
+      const onAllyDeath = (grid, deadCharId) => {
+        const dead = Object.values(grid).find(x => x.charId === deadCharId);
+        if (dead && dead.char.name === '奇怪的日安' && !dead.foxBuffUsed) {
+          dead.foxBuffUsed = true;
+          Object.values(grid).forEach(x => {
+            if (x.hp > 0) { x.atk = Math.round(x.atk * 1.5); x.def = Math.round(x.def * 1.5); x.matk = Math.round(x.matk * 1.5); x.mdef = Math.round(x.mdef * 1.5); }
+          });
+          appendLog(`🦊 奇怪的日安陣亡，提供全隊 50% 能力值！`, 'text-amber-300 font-bold');
+        }
+        if (dead && dead.charId === 'destiny_012' && !dead.sReviveUsed) {
+          dead.sReviveUsed = true;
+          const fallen = Object.values(grid).find(x => x.hp <= 0 && x.charId !== dead.charId);
+          if (fallen) {
+            fallen.hp = Math.max(1, Math.round(fallen.maxHp * 0.5));
+            appendLog(`🐱 ㄏㄐ陣亡，以【哈咪基】復活 ${fallen.char.name}！`, 'text-emerald-300 font-bold');
+          }
+        }
+        if (dead && dead.charId === 'destiny_010' && !dead.sReviveUsed) {
+          const hasGon = Object.values(grid).some(x => x.hp > 0 && x.charId === 'destiny_011');
+          if (hasGon) {
+            dead.sReviveUsed = true;
+            dead.hp = Math.max(1, Math.round(dead.maxHp * 0.5));
+            appendLog(`⚡ 奇犽觸發【殺手家族】復活！`, 'text-sky-300 font-bold');
+          }
+        }
+        Object.values(grid).forEach(x => {
+          if (x.hp > 0 && x.charId !== deadCharId) {
+            if (x.char.name === '勘勘') x.dmgBoost = (x.dmgBoost || 1) + 0.05;
+            if (x.charId === 'destiny_009') x.permDr = Math.min(0.90, (x.permDr || 0) + 0.10);
+            if (x.charId === 'destiny_011' && deadCharId === 'destiny_010' && !x.gonVowUsed) {
+              x.gonVowUsed = true;
+              x.atk *= 11; x.def *= 11; x.matk *= 11; x.mdef *= 11; x.maxHp *= 11; x.hp = x.maxHp;
+              appendLog(`✊ 小傑發動【制約與誓約】全能力暴升！`, 'text-amber-300 font-black');
+            }
+          }
+        });
+      };
+
+      const checkTeamRevive = (grid, foes, sideLabel) => {
+        const team = Object.values(grid);
+        if (team.some(x => x.hp > 0)) return false;
+        const names = new Set(team.map(x => x.char.name));
+        const hasBondRevive = (S_HIDDEN_SET.every(n => names.has(n)) || UR_HIDDEN_SET.every(n => names.has(n))) && team.some(x => !x.hiddenBondReviveUsed);
+        if (hasBondRevive) {
+          team.forEach(x => {
+            x.hiddenBondReviveUsed = true;
+            x.hp = Math.max(1, Math.round(x.maxHp * 0.5));
+            x.healBlocked = false;
+            x.skipTurn = false;
+          });
+          appendLog(`✨ ${sideLabel} 五人同心隱藏被動觸發：全隊復活一次！`, 'text-amber-200 font-black');
+          return true;
+        }
+        const pureLove = team.find(x => x.char.name === '純愛戰神柏彥' && !x.pureLoveRevived);
+        if (pureLove) {
+          pureLove.pureLoveRevived = true;
+          pureLove.hp = Math.round(pureLove.maxHp * 0.6);
+          appendLog(`💖 ${sideLabel} 純愛戰神柏彥復活全隊其中一人！`, 'text-pink-300 font-bold');
+          return true;
+        }
+        const yi = team.find(x => x.char.name === '天然億' && !x.urReviveUsed);
+        if (yi) {
+          yi.urReviveUsed = true;
+          team.forEach(x => { x.hp = Math.max(1, Math.round(x.maxHp * 0.5)); });
+          Object.values(foes).forEach(f => { if (f.hp > 0) f.hp = Math.max(0, f.hp - Math.round(yi.atk * 5)); });
+          appendLog(`⏳ ${sideLabel} 天然億觸發時空神的祝福復活！`, 'text-cyan-200 font-bold');
+          return true;
+        }
+        return false;
+      };
+
+      const hit = (target, amount, isTrue = false, ownerGrid = null, attacker = null, attackerGrid = null, sideLabel = '') => {
+        if (!target || target.hp <= 0) return { dmg: 0, dodged: false, absorbed: 0 };
+        const tName = target.char.name;
+        const ownerTeam = ownerGrid ? Object.values(ownerGrid) : [];
+        const kidAlive = ownerTeam.some(x => x.hp > 0 && x.char.name === '笨蛋小朋友');
+        if (tName === '賭神奕奕' && kidAlive) { return { dmg: 0, dodged: true, absorbed: 0 }; }
+        const dumbAlive = ownerTeam.some(x => x.hp > 0 && x.char.name === '笨蛋');
+        if (tName === '奕奕' && dumbAlive) { return { dmg: 0, dodged: true, absorbed: 0 }; }
+        if (!isTrue && (Math.random() < (target.dodge || 0) || (tName === '奕奕' && Math.random() < 0.10))) { return { dmg: 0, dodged: true, absorbed: 0 }; }
+        if (target.immuneNext) { target.immuneNext = false; return { dmg: 0, dodged: true, absorbed: 0 }; }
+        if ((target.undyingTurns || 0) > 0 && amount >= target.hp) { target.hp = 1; return { dmg: 0, dodged: true, absorbed: 0 }; }
+
+        let mult = target.damageTakenMult || 1;
+        if (attacker && target.isUrBoss && (attacker.bossDmg || 0) > 0) mult *= (1 + attacker.bossDmg);
+        if (attacker && target.isUrBoss && attacker.char.name === 'ㄉㄉㄉㄉ') mult *= 11;
+        if (attacker && attacker.char.name === '笨蛋小朋友') {
+          const lostPct = Math.max(0, Math.min(100, (1 - attacker.hp / attacker.maxHp) * 100));
+          mult *= (1 + Math.min(10, lostPct * 0.10));
+        }
+        if (attacker && attacker.charId === 'destiny_015' && (target.hp / target.maxHp) < 0.50) mult *= 2.0;
+        if ((tName === '日安' || target.charId === 'destiny_006') && attacker && attacker.hp > 0 && Math.random() < 0.20 && !attacker.immuneDebuff) attacker.skipTurn = true;
+        if (tName === '小宇' && attacker && attacker.hp > 0 && Math.random() < 0.20) attacker.hp = Math.max(0, attacker.hp - Math.max(1, Math.round(attacker.atk * 0.8)));
+        if (tName === '浣熊熊') { const aliveCount = ownerTeam.filter(x => x.hp > 0).length; mult *= Math.max(0.1, 1 - aliveCount * 0.08); }
+        const wolfDr = (target.wolfDrTurns > 0) ? 0.80 : 0;
+        const nightDr = Math.max(target.sNightDr || 0, target.permDr || 0);
+        const totalDr = Math.min(0.99, Math.max(nightDr, wolfDr) + (target.tempDr || 0));
+        if (!isTrue) mult *= (1 - totalDr);
+        if (target.shockTurns > 0) mult *= 1.25;
+
+        let dmg = Math.max(1, Math.round(amount * mult));
+        const prevShield = target.shield || 0;
+        const absorbed = Math.min(prevShield, dmg);
+        target.shield = Math.max(0, prevShield - absorbed);
+        dmg -= absorbed;
+        target.hp = Math.max(0, target.hp - dmg);
+
+        if (prevShield > 0 && target.shield === 0 && tName === '賭神奕奕' && attacker && attacker.hp > 0) {
+          attacker.hp = Math.max(0, attacker.hp - Math.round(target.matk * 0.5));
+        }
+        if (tName === '奇怪的日安' && attacker && attacker.hp > 0) {
+          attacker.hp = Math.max(0, attacker.hp - Math.round((dmg + absorbed) * 1.0));
+          if (target.dirtyBuffActive) {
+            target.atk += Math.round(attacker.atk * 0.15);
+            target.def += Math.round(attacker.def * 0.15);
+            target.matk += Math.round(attacker.matk * 0.15);
+            target.mdef += Math.round(attacker.mdef * 0.15);
+            attacker.bleedTurns = Math.max(attacker.bleedTurns || 0, 3);
+            attacker.bleedRatio = Math.max(attacker.bleedRatio || 0, 0.08);
+          }
+        }
+        if (tName === '路西法' && target.shield > 0 && attacker && attacker.hp > 0) attacker.hp = Math.max(0, attacker.hp - Math.round(target.shield * 0.10));
+        if (tName === '柯尼、迪安' && attacker && attacker.hp > 0) attacker.hp = Math.max(0, attacker.hp - Math.round(dmg * 0.10));
+        if (attacker && attacker.char.name === '純愛戰神柏彥') {
+          const healAmt = Math.round((dmg + absorbed) * 0.75);
+          const actual = Math.min(healAmt, attacker.maxHp - attacker.hp);
+          attacker.hp += actual;
+          if (healAmt > actual) addShield(attacker, healAmt - actual);
+        }
+        if (target.hp <= 0 && tName === '純愛戰神柏彥' && !target.pureLoveRevived) {
+          target.pureLoveRevived = true;
+          target.hp = Math.round(target.maxHp * 0.5);
+        }
+        if (target.hp <= 0 && tName === 'ㄉㄉㄉㄉ' && ownerTeam.some(x => x.hp > 0 && x.char.name === '柏彥')) target.hp = 1;
+        if (target.hp <= 0 && ownerGrid) { onEnemyDeath(attackerGrid, target.charId, ownerGrid); onAllyDeath(ownerGrid, target.charId); }
+        return { dmg, dodged: false, absorbed };
+      };
+
+      const healTeam = (grid, ratio, sideLabel) => {
+        let total = 0;
+        Object.values(grid).forEach(x => {
+          if (x.hp > 0 && !x.healBlocked && (x.noHealTurns || 0) <= 0) {
+            const amount = Math.round(x.maxHp * ratio);
+            const actual = Math.min(amount, x.maxHp - x.hp);
+            x.hp += actual; total += actual;
+            if (amount > actual) addShield(x, amount - actual);
+          }
+        });
+        if (total > 0) appendLog(`💚 ${sideLabel}全體回復 ${total} HP`, 'text-emerald-300');
+      };
+
+      const stepSide = async (attackers, defenders, side, turnNum) => {
+        const sideTag = side === 'p' ? '我方' : '敵方';
+        const foeTag  = side === 'p' ? '敵方' : '我方';
+        const team = Object.values(attackers), foes = Object.values(defenders);
+        const namesInTeam = new Set(team.filter(x => x.hp > 0).map(x => x.char.name));
+        const hasWolf = namesInTeam.has('狼狼'), hasPuni = namesInTeam.has('神靈普尼');
+        const hasBaiyan = namesInTeam.has('柏彥'), hasYiyi = namesInTeam.has('奕奕'), hasXiaoLang = namesInTeam.has('小狼'), hasRabbit = namesInTeam.has('小白狼兔');
+        const hasDumb = namesInTeam.has('笨蛋');
+        const kankanBonus = team.filter(x => x.hp > 0 && x.char.name === '勘勘').length * 0.10;
+
+        if (hasPuni) healTeam(attackers, 0.10, sideTag);
+
+        for (const [, u] of Object.entries(attackers).filter(([, x]) => x.hp > 0)) {
+          if (battleAbort) return;
+          if (u.skipTurn && !u.immuneDebuff) { u.skipTurn = false; continue; }
+          u.skipTurn = false; u.skillCount++;
+          if (u.char.name === '奇怪的日安') u.def = Math.round(u.def * 1.10);
+          const skInfo = getSkillDetails(u.char);
+          const ultCd = Math.max(1, skInfo.ultCd - (hasPuni ? 1 : 0));
+          const isUlt = u.skillCount % ultCd === 0;
+          const name = u.char.name;
+          const skillName = getSkillProfile(u.char, isUlt);
+
+          let targets = alive(defenders);
+          const taunter = targets.find(([, x]) => x.taunt);
+          if (taunter) targets = [taunter];
+          const target = targets[0]?.[1];
+          const enemyCell = (tk) => document.querySelector(`.grid-cell[data-side="${side==='p'?'enemy':'ally'}"][data-cell="${tk}"]`);
+          const allyCell  = (tk) => document.querySelector(`.grid-cell[data-side="${side==='p'?'ally':'enemy'}"][data-cell="${tk}"]`);
+
+          appendLog(`${isUlt ? '💥' : '⚔️'} [T${turnNum}] ${sideTag} ${name} 發動【${skillName}】`, isUlt ? 'text-amber-300 font-bold' : 'text-sky-200');
+
+          const damage = (t, amount, isTrue = false) => {
+            const actualTrue = isTrue || (name === 'ㄉㄉㄉㄉ' && u.physToTrue);
+            const teamBoost = (hasPuni ? 1.2 : 1) * (1 + kankanBonus) * (u.dmgBoost || 1);
+            const res = hit(t, amount * teamBoost, actualTrue, defenders, u, attackers, foeTag);
+            if (res.dodged) { spawnFloat(enemyCell(t.pos), '閃避', '#38bdf8'); return 0; }
+            spawnFloat(enemyCell(t.pos), `-${res.dmg}`, isUlt ? '#fde047' : '#fb7185');
+            return res.dmg;
+          };
+
+          if (name === '奇怪的日安') {
+            if (isUlt) { u.def = Math.round(u.def * 2.2); u.tempDr = 0.99; u.dirtyBuffActive = true; u.taunt = true; if (target) damage(target, u.def * 2.05); }
+            else { u.def = Math.round(u.def * 2.2); u.taunt = true; if (target) damage(target, u.def * 1.55); }
+          } else if (name === 'ㄉㄉㄉㄉ') {
+            if (isUlt && target) { damage(target, u.atk * 3.0); damage(target, u.atk * 1.5); target.shield = 0; target.healBlocked = true; if ((target.hp / target.maxHp) < 0.20) target.hp = 0; }
+            else if (target) { damage(target, u.atk * 1.75); target.healBlocked = true; target.skipTurn = true; }
+          } else if (name === '笨蛋小朋友') {
+            if (isUlt) { u.hp = 1; u.noHealTurns = 3; u.undyingTurns = 2; team.forEach(x => { if (x.hp > 0) x.dmgBoost = (x.dmgBoost || 1) + 0.50; }); if (target) damage(target, u.atk * 5.0); }
+            else { const addAtk = Math.round((u.def + u.mdef) * 0.5); u.atk = Math.round((u.atk + addAtk) * 2.0); u.tempDr = Math.max(u.tempDr || 0, 0.30); if (target) damage(target, u.atk * 3.0); }
+          } else if (name === '賭神奕奕') {
+            u.dmgBoost = (u.dmgBoost || 1) + 0.50;
+            if (isUlt) { const donor = team.filter(x => x.hp > 0 && x.charId !== u.charId)[0]; if (donor) { u.atk += Math.round(donor.atk * 0.5); u.matk += Math.round(donor.matk * 0.5); } foes.forEach(x => { if (x.hp > 0) damage(x, u.matk * 4.99); }); }
+            else if (target) { target.shield = 0; target.def = Math.round(target.def * 0.5); target.mdef = Math.round(target.mdef * 0.5); damage(target, u.matk * 2.0); }
+          } else if (name === '純愛戰神柏彥') {
+            if (isUlt) { const richest = team.filter(x => x.hp > 0 && x.charId !== u.charId).sort((a, b) => b.hp - a.hp)[0]; if (richest) richest.hp = Math.max(1, Math.round(richest.hp * 0.95)); foes.forEach(x => { if (x.hp > 0) { damage(x, u.matk * 3.0); damage(x, u.atk * 3.0); } }); }
+            else if (target) { damage(target, u.matk * 1.5); damage(target, u.atk * 1.5); }
+          } else if (name === '天然億') {
+            if (isUlt) { const victim = targets[Math.floor(Math.random() * Math.max(1, targets.length))]; if (victim) victim[1].hp = 0; foes.forEach(x => { if (!x.immuneDebuff) { x.atk = 0; x.def = 0; x.skillCount = 0; } x.skipTurn = true; }); }
+            else if (target) { damage(target, u.atk * 5, true); if (!target.immuneDebuff) target.skipTurn = true; }
+          } else if (name === '神靈普尼') {
+            if (isUlt) foes.forEach(x => { x.shield = 0; x.healBlocked = true; x.puniDotTurns = 3; x.puniDotRatio = 0.125; damage(x, u.matk * 4.5); });
+            else { const fallen = Object.values(attackers).find(x => x.hp <= 0 && !x.revived); if (fallen) { fallen.hp = Math.round(fallen.maxHp * 0.5); fallen.revived = true; } foes.forEach(x => { x.shield = 0; x.healBlocked = true; x.damageTakenMult = (x.damageTakenMult || 1) * 1.1; damage(x, u.matk * 3); }); healTeam(attackers, 0.20, sideTag); team.forEach(x => x.immuneNext = true); }
+          } else if (name === '路西法') {
+            if (isUlt) { alive(defenders).forEach(([, x]) => damage(x, u.atk * 2, true)); for (const ally of team.filter(x => x.hp > 0)) { const living = alive(defenders); if (living.length) damage(living[0][1], ally.atk * 1.25, true); } const sum = team.reduce((n, x) => n + x.atk, 0); alive(defenders).forEach(([, x]) => damage(x, sum * 0.5, true)); }
+            else { targets.forEach(([, x]) => { damage(x, u.atk * 1.5, true); if (!x.immuneDebuff) { x.def = Math.round(x.def * 0.9); x.healBlocked = true; } }); addShield(u, u.maxHp * 0.35); }
+          } else if (name === '狼狼') {
+            if (isUlt) { foes.forEach(x => { damage(x, u.matk * 3); if (!x.immuneDebuff && Math.random() < 0.5) x.skipTurn = true; x.healBlocked = true; x.shield = 0; x.immuneNext = false; damage(x, x.maxHp * 0.10, true); }); team.forEach(x => { x.healBlocked = false; x.skipTurn = false; x.immuneNext = true; }); }
+            else { targets.forEach(([, x]) => { damage(x, u.matk * 2); if (!x.immuneDebuff && Math.random() < 0.25) x.skipTurn = true; x.atk = Math.round(x.atk * 0.9); x.def = Math.round(x.def * 0.9); x.matk = Math.round(x.matk * 0.9); u.atk = Math.round(u.atk * 1.1); u.def = Math.round(u.def * 1.1); u.matk = Math.round(u.matk * 1.1); }); }
+          } else if (name === '柯尼、迪安') {
+            if (isUlt) { if (target) { if (!target.immuneDebuff) { target.atk = Math.round(target.atk * 0.9); target.def = Math.round(target.def * 0.9); } u.atk = Math.round((u.atk + u.def * 0.5) * 3); damage(target, u.atk * 10, hasWolf); } targets.forEach(([, x]) => damage(x, u.atk * 5, hasWolf)); }
+            else { if (target) damage(target, u.atk * 3, hasWolf); u.def = Math.round(u.def * 2); u.tempDr = Math.max(u.tempDr || 0, 0.60); u.taunt = true; addShield(u, u.maxHp * 0.20); }
+          } else if (u.char.rarity === 'S' && S_SKILLS_BY_ID[u.charId]) {
+            const id = u.charId;
+            if (id === 'destiny_006') {
+              if (isUlt) { u.maxHp += 10000; u.hp += 10000; if (target) damage(target, u.atk * 2.0, true); }
+              else { team.forEach(x => { if (x.hp > 0) { x.tempDr = Math.max(x.tempDr || 0, 0.10); addShield(x, x.maxHp * 0.10); } }); if (target) damage(target, u.def * 1.25); }
+            } else if (id === 'destiny_007') {
+              if (isUlt) targets.forEach(([, x]) => damage(x, u.atk * 2.0));
+              else if (target) { damage(target, u.atk * 1.5); if (!target.immuneDebuff) target.healBlocked = true; }
+            } else if (id === 'destiny_008') {
+              if (isUlt) {
+                const foeEntry = targets.find(([, x]) => !x.isUrBoss);
+                if (foeEntry && !u.charmUsed) {
+                  u.charmUsed = true;
+                  const [fk, fv] = foeEntry;
+                  delete defenders[fk];
+                  const emptySlot = [0,1,2,3,4,5,6,7,8].find(s => !attackers[s]);
+                  if (emptySlot !== undefined) { fv.pos = emptySlot; attackers[emptySlot] = fv; appendLog(`🌺 史迪奇以 Ohana 將 ${fv.char.name} 轉為隊友！`, 'text-pink-300 font-bold'); }
+                }
+                team.forEach(x => { if (x.hp > 0) { addShield(x, u.maxHp * 0.25); x.immuneNext = true; } });
+              } else targets.forEach(([, x]) => { damage(x, u.atk * 1.0); if (!x.immuneDebuff) { x.bleedTurns = 3; x.bleedRatio = 0.05; x.healBlocked = true; } });
+            } else if (id === 'destiny_009') {
+              if (isUlt && target) { u.immuneNext = true; const d = damage(target, u.atk * 2.5, true); u.hp = Math.min(u.maxHp, u.hp + d); }
+              else if (target) damage(target, u.atk * 1.5, true);
+            } else if (id === 'destiny_010') {
+              if (isUlt) { u.dodge = Math.min(0.95, (u.dodge || 0) + 0.50); targets.forEach(([, x]) => { damage(x, u.matk * 2.2); if (!x.immuneDebuff) x.atk = Math.max(1, Math.round(x.atk * 0.85)); }); }
+              else if (target) { target.shield = 0; damage(target, u.matk * 1.5); }
+            } else if (id === 'destiny_011') {
+              if (isUlt) { addShield(u, u.maxHp * 0.50); u.tempDr = Math.max(u.tempDr || 0, 0.50); if (target) damage(target, u.def * 2.0); }
+              else if (target) { u.tempDr = Math.max(u.tempDr || 0, 0.20); damage(target, u.def * 1.2); }
+            } else if (id === 'destiny_012') {
+              if (isUlt) { team.forEach(x => { if (x.hp <= 0) return; x.healBlocked = false; x.immuneNext = true; x.sHotTurns = 3; x.sHotRatio = 0.20; const amt = Math.round(u.heal * 2.2); const act = Math.min(amt, x.maxHp - x.hp); x.hp += act; if (amt > act) addShield(x, (amt - act) * 0.5); spawnFloat(allyCell(x.pos), `+${act}`, '#4ade80'); }); }
+              else { const living = team.filter(x => x.hp > 0); const lowest = living.slice().sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0]; living.forEach(x => { if (!x.healBlocked) { const h = Math.min(x.maxHp - x.hp, Math.round(u.heal * 1.3)); x.hp += h; spawnFloat(allyCell(x.pos), `+${h}`, '#4ade80'); } }); if (lowest) { addShield(lowest, lowest.maxHp * 0.08); lowest.immuneNext = true; } }
+            } else if (id === 'destiny_013') {
+              if (isUlt) {
+                u.ultCount = (u.ultCount || 0) + 1;
+                if (u.ultCount >= 3) {
+                  const richest = foes.filter(x => x.hp > 0).sort((a, b) => b.hp - a.hp)[0];
+                  if (richest) { richest.hp = 0; appendLog(`💀 井上織姬發動【六天死盾】抹殺 ${richest.char.name} 並同歸於盡！`, 'text-rose-300 font-black'); }
+                  u.hp = 0;
+                } else {
+                  team.forEach(x => { if (x.hp <= 0) return; x.healBlocked = false; x.immuneNext = true; addShield(x, x.maxHp * 0.50); const h = Math.min(x.maxHp - x.hp, Math.round(u.heal * 2.0)); x.hp += h; spawnFloat(allyCell(x.pos), `+${h}`, '#4ade80'); });
+                }
+              } else {
+                team.forEach(x => { if (x.hp <= 0) return; addShield(x, x.maxHp * 0.20); if (!x.healBlocked) { const h = Math.min(x.maxHp - x.hp, Math.round(u.heal * 1.5)); x.hp += h; spawnFloat(allyCell(x.pos), `+${h}`, '#4ade80'); } });
+              }
+            } else if (id === 'destiny_014') {
+              if (isUlt) { u.sNightDr = 0.75; targets.forEach(([, x]) => { const d = damage(x, u.matk * 1.5); u.hp = Math.min(u.maxHp, u.hp + Math.round(d * 0.5)); }); }
+              else if (target) { u.tempDr = Math.max(u.tempDr || 0, 0.20); u.taunt = true; const d = damage(target, u.matk * 1.5); u.hp = Math.min(u.maxHp, u.hp + Math.round(d * 0.2)); }
+            } else if (id === 'destiny_015') {
+              if (isUlt) { u.matk = Math.round(u.matk * 1.08); targets.forEach(([, x]) => damage(x, u.matk * 2.0)); }
+              else if (target) { damage(target, u.matk * 1.25); damage(target, u.atk * 0.75); if (!target.immuneDebuff) target.healBlocked = true; }
+            } else {
+              if (isUlt) {
+                if (name === '日安') { team.forEach(x => { if (x.hp > 0) addShield(x, x.maxHp * 0.25); }); targets.slice(0, 3).forEach(([, x]) => damage(x, u.def * 1.5)); u.tempDr = Math.max(u.tempDr || 0, 0.30); }
+                else if (name === 'ㄉㄉ' && target) damage(target, u.atk * 2.5, hasBaiyan);
+                else if (name === '浣熊熊' && target) damage(target, u.atk * ((target.hp / target.maxHp < 0.50) ? 3.0 : 2.0));
+                else if (name === '笨蛋') { u.immuneNext = true; addShield(u, u.maxHp * 0.50); if (target) damage(target, u.def * 1.5); u.tempDr = Math.max(u.tempDr || 0, 0.30); }
+                else if (name === '奕奕') { u.dmgBoost = (u.dmgBoost || 1) + 0.50; targets.forEach(([, x]) => { damage(x, u.matk * 2.2); if (!x.immuneDebuff) x.atk = Math.max(1, Math.round(x.atk * 0.85)); }); }
+                else if (name === '勘勘' && target) { damage(target, u.matk * 2.0); team.forEach(x => { if (x.hp > 0) x.dmgBoost = (x.dmgBoost || 1) + 0.20; }); }
+                else if (name === '柏彥') { team.forEach(x => { if (x.hp <= 0) return; x.healBlocked = false; x.immuneNext = true; const amt = Math.round(u.heal * 2.2); const actual = Math.min(amt, x.maxHp - x.hp); x.hp += actual; if (amt > actual) addShield(x, (amt - actual) * 0.5); spawnFloat(allyCell(x.pos), `+${actual}`, '#4ade80'); }); }
+                else if (name === '小狼') { const healMult = hasRabbit ? 1.5 : 1.0; team.forEach(x => { if (x.hp <= 0) return; x.healBlocked = false; x.immuneNext = true; const amt = Math.round(u.heal * 2.2 * healMult); const actual = Math.min(amt, x.maxHp - x.hp); x.hp += actual; if (amt > actual) addShield(x, (amt - actual) * 0.5); spawnFloat(allyCell(x.pos), `+${actual}`, '#4ade80'); }); }
+                else if (name === '小白狼兔' && target) { const d = damage(target, u.atk * 2.0); u.hp = Math.min(u.maxHp, u.hp + Math.round(d * 0.5)); u.permDr = Math.max(u.permDr || 0, 0.50); }
+                else if (name === '小宇') { u.matk = Math.round(u.matk * 1.08); targets.forEach(([, x]) => damage(x, u.matk * 2.0)); }
+              } else {
+                if (name === '日安' && target) damage(target, u.def * 1.25);
+                else if (name === 'ㄉㄉ' && target) { damage(target, u.atk * 1.5, hasBaiyan); if (!target.immuneDebuff) target.healBlocked = true; }
+                else if (name === '浣熊熊' && target) { damage(target, u.atk * 1.2); if (!target.immuneDebuff) { target.bleedTurns = 3; target.bleedRatio = 0.05; target.healBlocked = true; } }
+                else if (name === '笨蛋' && target) { damage(target, u.def * 1.2); u.tempDr = Math.max(u.tempDr || 0, 0.20); }
+                else if (name === '奕奕' && target) { target.shield = 0; damage(target, u.matk * 1.5); }
+                else if (name === '勘勘' && target) damage(target, u.matk * 1.3);
+                else if (name === '柏彥') { const living = team.filter(x => x.hp > 0); const lowest = living.slice().sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0]; living.forEach(x => { if (!x.healBlocked) { const h = Math.min(x.maxHp - x.hp, Math.round(u.heal * 1.3)); x.hp += h; spawnFloat(allyCell(x.pos), `+${h}`, '#4ade80'); } }); if (lowest) addShield(lowest, lowest.maxHp * 0.08); }
+                else if (name === '小狼') { const healMult = hasRabbit ? 1.5 : 1.0; if (target) damage(target, u.matk * 1.0); team.forEach(x => { if (x.hp > 0 && !x.healBlocked) { const h = Math.min(x.maxHp - x.hp, Math.round(u.heal * 1.3 * healMult)); x.hp += h; spawnFloat(allyCell(x.pos), `+${h}`, '#4ade80'); } }); }
+                else if (name === '小白狼兔' && target) { const d = damage(target, u.atk * 1.5); u.hp = Math.min(u.maxHp, u.hp + Math.round(d * 0.5)); }
+                else if (name === '小宇') { u.matk = Math.round(u.matk * 1.08); targets.forEach(([, x]) => { damage(x, u.matk * 1.0); if (!x.immuneDebuff) x.atk = Math.max(1, Math.round(x.atk * 0.80)); }); }
+              }
+            }
+          } else if (u.char.role === '補師') {
+            if (isUlt) Object.values(attackers).forEach(x => { if (x.hp <= 0) return; x.healBlocked = false; const amt = Math.round(u.heal * 2.2); const actual = Math.min(amt, x.maxHp - x.hp); x.hp += actual; if (amt > actual) addShield(x, (amt - actual) * 0.5); spawnFloat(allyCell(x.pos), `+${actual}`, '#4ade80'); });
+            else Object.values(attackers).forEach(x => { if (x.hp > 0 && !x.healBlocked) { const h = Math.min(x.maxHp - x.hp, Math.round(u.heal * 1.3)); x.hp += h; spawnFloat(allyCell(x.pos), `+${h}`, '#4ade80'); } });
+          } else if (u.char.role === '坦克') {
+            if (isUlt) { addShield(u, u.maxHp * 0.35); u.taunt = true; targets.forEach(([, x]) => { damage(x, u.def * 2.4); if (!x.immuneDebuff) x.atk = Math.max(1, Math.round(x.atk * 0.85)); }); }
+            else if (target) damage(target, u.atk * 1.25);
+          } else if (u.char.role === '後排輸出') {
+            if (isUlt) targets.forEach(([, x]) => { x.damageTakenMult = (x.damageTakenMult || 1) * 1.15; damage(x, u.matk * 2.3); });
+            else if (target) damage(target, u.matk * 1.25);
+          } else if (u.char.role === '前排輸出') {
+            if (isUlt && target) damage(target, u.atk * ((target.hp / target.maxHp < 0.35) ? 4.1 : 2.8));
+            else if (target) damage(target, u.atk * 1.25);
+          } else {
+            if (isUlt) { targets.forEach(([, x]) => damage(x, u.atk * 1.6)); healTeam(attackers, 0.08, sideTag); Object.values(attackers).forEach(x => { if (x.hp > 0) x.skillCount += 1; }); }
+            else if (target) damage(target, u.atk * 1.25);
+          }
+
+          if (!isUlt && u.extraHits > 0 && u.char.role !== '補師') {
+            for (let h = 0; h < u.extraHits; h++) { const t = alive(defenders)[0]?.[1]; if (!t) break; damage(t, u.atk * 0.45); }
+          }
+          renderBattleGrid(pGrid, eGrid); await sleep(200);
+        }
+
+        Object.values(attackers).forEach(x => {
+          if (x.hp <= 0) return;
+          if ((x.regen || 0) > 0 && !x.healBlocked && (x.noHealTurns || 0) <= 0) x.hp = Math.min(x.maxHp, x.hp + Math.round(x.maxHp * x.regen));
+          if (x.char.name === '柏彥' || x.charId === 'destiny_012' || x.charId === 'destiny_013') healTeam(attackers, 0.05, sideTag);
+          if (x.char.name === '笨蛋') { const r = hasYiyi ? 0.20 : 0.10; if (!x.healBlocked) x.hp = Math.min(x.maxHp, x.hp + Math.round(x.maxHp * r)); }
+          if (x.charId === 'destiny_014') {
+            const r = hasXiaoLang ? 0.20 : 0.10;
+            if (!x.healBlocked) x.hp = Math.min(x.maxHp, x.hp + Math.round(x.maxHp * r));
+            if (hasDumb) { x.hp = Math.max(1, x.hp - Math.round(x.maxHp * 0.05)); x.dmgBoost = (x.dmgBoost || 1) + 0.50; }
+          }
+          if (x.sHotTurns > 0) { if (!x.healBlocked) x.hp = Math.min(x.maxHp, x.hp + Math.round(x.maxHp * (x.sHotRatio || 0.20))); x.sHotTurns -= 1; }
+          if (x.hiddenBondRegen > 0 && !x.healBlocked) x.hp = Math.min(x.maxHp, x.hp + Math.round(x.maxHp * x.hiddenBondRegen));
+          if (x.bleedTurns > 0) { x.hp = Math.max(0, x.hp - Math.round(x.maxHp * (x.bleedRatio || 0.05))); x.bleedTurns -= 1; }
+          if (x.puniDotTurns > 0) { x.hp = Math.max(0, x.hp - Math.round(x.maxHp * (x.puniDotRatio || 0.125))); x.puniDotTurns -= 1; }
+          if (x.wolfDrTurns > 0) x.wolfDrTurns -= 1;
+          if (x.undyingTurns > 0) x.undyingTurns -= 1;
+          if (x.noHealTurns > 0) x.noHealTurns -= 1;
+          x.tempDr = 0;
+        });
+      };
+
+      let turn = 0, winner = null;
+      while (turn < 35 && !battleAbort) {
+        turn++;
+        if (!Object.values(pGrid).some(u => u.hp > 0) && !checkTeamRevive(pGrid, eGrid, '我方')) { winner = 'enemy'; break; }
+        if (!Object.values(eGrid).some(u => u.hp > 0) && !checkTeamRevive(eGrid, pGrid, '敵方')) { winner = 'player'; break; }
+        appendLog(`── 第 ${turn} 回合 ──`, 'text-slate-400');
+        await stepSide(pGrid, eGrid, 'p', turn);
+        if (Object.values(eGrid).every(u => u.hp <= 0) && !checkTeamRevive(eGrid, pGrid, '敵方')) { winner = 'player'; break; }
+        await stepSide(eGrid, pGrid, 'e', turn);
+      }
+
+      if (winner === 'player') {
+        const fruitGain = ch.baseFruit + state.selectedDiffIdx * ch.stepFruit;
+        const key = `${ch.id}_${diff.key}`, firstClear = !state.cleared[key];
+        state.cleared[key] = true; state.fruits += fruitGain;
+        const ticketGain = ch.ticketReward + (firstClear ? 30 : 0);
+        state.tickets += ticketGain; saveLocal(); renderHeader(); renderChapters();
+        appendLog(`🏆 勝利！獲得 🍎+${fruitGain}、🎟️+${ticketGain}`, 'text-emerald-300 font-black');
+      } else if (!battleAbort) appendLog('💀 戰敗！', 'text-rose-400 font-bold');
+      battleRunning = false; activePlayerGrid = null;
+      document.getElementById('btnStartBattle').disabled = false; document.getElementById('btnResetEnemy').disabled = false; document.getElementById('btnStopBattle').disabled = true;
+      refreshBattleBoards();
+    }
+
+    function upgradeTalent(key, steps = 1) {
+      const it = TALENT_MAP[key]; if (!it) return;
+      let lv = state.talents[key] || 1, spent = 0, upgraded = 0;
+      while (lv < it.maxLv && upgraded < steps) {
+        const cost = talentFruitCost(lv);
+        if (state.fruits < cost) break;
+        state.fruits -= cost; spent += cost; lv++; upgraded++;
+      }
+      if (!upgraded) return toast('經驗果實不足或已達 MAX！', 'border-rose-400 text-rose-200');
+      state.talents[key] = lv;
+      saveLocal(); renderHeader(); renderTalents(); refreshBattleBoards();
+      toast(`🌟 ${it.name} 升至 Lv.${lv}（消耗 🍎${spent}）`, 'border-emerald-400 text-emerald-200');
+    }
+
+    function maxAllTalents() {
+      let spent = 0, count = 0;
+      for (const it of TALENT_ITEMS) {
+        let lv = state.talents[it.key] || 1;
+        while (lv < it.maxLv) {
+          const cost = talentFruitCost(lv);
+          if (state.fruits < cost) break;
+          state.fruits -= cost; spent += cost; lv++; count++;
+        }
+        state.talents[it.key] = lv;
+      }
+      if (!count) return toast('果實不足，無法再提升天賦！', 'border-rose-400 text-rose-200');
+      saveLocal(); renderHeader(); renderTalents(); refreshBattleBoards();
+      toast(`⚡ 天賦共提升 ${count} 級（消耗 🍎${spent}）`, 'border-amber-400 text-amber-200');
+    }
+
+    function renderTalents() {
+      const tf = document.getElementById('talentFruitText'); if (tf) tf.textContent = state.fruits;
+      const wrap = document.getElementById('talentGroupsWrap'); if (!wrap) return;
+      wrap.innerHTML = '';
+      TALENT_ITEMS.forEach(it => {
+        const lv = state.talents[it.key] || 1, isMax = lv >= it.maxLv, val = getTalentValue(it.key, lv), cost = talentFruitCost(lv), pct = Math.round((lv / it.maxLv) * 100);
+        const card = document.createElement('div'); card.className = 'rounded-xl bg-slate-950/85 border border-slate-700 p-2.5 flex flex-col justify-between gap-2';
+        card.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-1 text-[10px] text-sky-300/90 font-bold"><span class="truncate">${it.groupTitle}</span><span class="shrink-0 text-amber-300">${isMax ? 'MAX' : `Lv.${lv}/99`}</span></div>
+            <div class="font-black text-sm text-amber-200 truncate">${it.name}</div>
+            <div class="text-[11px] text-emerald-300">目前 <b>+${val}${it.unit}</b> <span class="text-slate-400">/${it.maxVal}${it.unit}</span></div>
+            <div class="text-[10px] text-amber-300 font-bold">${isMax ? '已滿級' : `升級需 🍎${cost}`}</div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="w-full h-1.5 bg-slate-900 rounded overflow-hidden"><div class="h-full bg-gradient-to-r from-sky-400 to-amber-300" style="width:${pct}%"></div></div>
+            <div class="grid grid-cols-3 gap-1 text-[10px]">
+              <button data-act="1" class="pixel-btn py-1 rounded bg-emerald-600 font-black" ${isMax || state.fruits < cost ? 'disabled' : ''}>+1</button>
+              <button data-act="10" class="pixel-btn py-1 rounded bg-indigo-600 font-black" ${isMax ? 'disabled' : ''}>+10</button>
+              <button data-act="99" class="pixel-btn py-1 rounded bg-amber-500 text-slate-950 font-black" ${isMax ? 'disabled' : ''}>MAX</button>
+            </div>
+          </div>
+        `;
+        card.querySelector('[data-act="1"]').onclick = () => upgradeTalent(it.key, 1);
+        card.querySelector('[data-act="10"]').onclick = () => upgradeTalent(it.key, 10);
+        card.querySelector('[data-act="99"]').onclick = () => upgradeTalent(it.key, 99);
+        wrap.appendChild(card);
+      });
+    }
+
+    function renderHeader() {
+      const pKey = state.activePool || 'fate';
+      const pity = Number(state.pityByPool?.[pKey] || 0);
+      const bond = getTeamBondStatus(state.grid);
+      document.getElementById('resTickets').textContent = state.tickets;
+      document.getElementById('resFruits').textContent = state.fruits;
+      document.getElementById('resPity').textContent = pity;
+      const gp = document.getElementById('gachaPityText'); if (gp) gp.textContent = `${pity} / 1000`;
+      const gt = document.getElementById('gachaBannerTitle');
+      if (gt) gt.textContent = pKey === 'destiny' ? '🔱 第二卡池：天命召喚祭壇' : '✨ 第一卡池：命運召喚祭壇';
+      const bFate = document.getElementById('btnBannerFate');
+      const bDest = document.getElementById('btnBannerDestiny');
+      if (bFate && bDest) {
+        bFate.className = `pixel-btn px-5 py-2 rounded-xl font-black text-sm ${pKey === 'fate' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-amber-200'}`;
+        bDest.className = `pixel-btn px-5 py-2 rounded-xl font-black text-sm ${pKey === 'destiny' ? 'bg-fuchsia-500 text-white' : 'bg-slate-800 text-fuchsia-200'}`;
+      }
+      const tf = document.getElementById('talentFruitText'); if (tf) tf.textContent = state.fruits;
+      document.getElementById('resFormationCount').textContent = Object.keys(state.grid).length;
+      document.getElementById('resFormationCap').textContent = bond.maxDeploy;
+      const capLabel = document.getElementById('gridCapLabel');
+      if (capLabel) capLabel.textContent = `最多${bond.maxDeploy}人`;
+      const bondBanner = document.getElementById('bondStatusBanner');
+      if (bondBanner) {
+        if (bond.hasURBond && bond.hasSBond) bondBanner.textContent = '🔱✨ 雙五人同心隱藏被動已啟動！攻+1000% 血+1000% 減傷80% 回血20% 免疫負面 全隊復活1次 上限6人';
+        else if (bond.hasURBond) bondBanner.textContent = '🔱 天命UR五人同心隱藏被動已啟動！攻+1000% 血+1000% 減傷80% 回血20% 免疫負面 全隊復活1次 上限6人';
+        else if (bond.hasSBond) bondBanner.textContent = '✨ 命運S級五人同心隱藏被動已啟動！攻+1000% 血+1000% 減傷80% 回血20% 免疫負面 全隊復活1次';
+        else bondBanner.textContent = '';
+      }
+      document.getElementById('clearSummary').textContent = `${Object.keys(state.cleared).length}/${CHAPTERS.length * 5}`;
+      const sel = document.getElementById('boostCellSelect'); if (sel) sel.value = String(state.boostCell || 6);
+    }
+
+    function renderChapters() {
+      const chWrap = document.getElementById('chapterButtons'); chWrap.innerHTML = '';
+      CHAPTERS.forEach(ch => {
+        const unlocked = isChapterUnlocked(ch.id);
+        const btn = document.createElement('button');
+        btn.className = `pixel-btn px-2.5 py-1.5 rounded-lg text-xs font-black ${state.selectedChapter === ch.id ? 'bg-amber-500 text-slate-950' : unlocked ? 'bg-slate-800 text-slate-200' : 'bg-slate-950 text-slate-600'}`;
+        btn.disabled = !unlocked; btn.textContent = unlocked ? ch.name : `🔒 ${ch.name}`;
+        btn.onclick = () => { if (!battleRunning) { state.selectedChapter = ch.id; state.selectedDiffIdx = 0; renderChapters(); resetArenaState(); refreshBattleBoards(); } };
+        chWrap.appendChild(btn);
+      });
+      const ch = CHAPTERS.find(c => c.id === state.selectedChapter) || CHAPTERS[0];
+      const dWrap = document.getElementById('difficultyButtons'); dWrap.innerHTML = '';
+      ch.diffs.forEach((d, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `pixel-btn p-2 rounded-xl text-xs text-left ${state.selectedDiffIdx === idx ? 'bg-sky-600 text-white' : 'bg-slate-900/90 text-slate-300'}`;
+        btn.innerHTML = `<div class="font-black">${d.name} ${state.cleared[`${ch.id}_${d.key}`] ? '✅' : ''}</div><div class="text-[10px] opacity-80">推薦 ${d.rec}</div>`;
+        btn.onclick = () => { if (!battleRunning) { state.selectedDiffIdx = idx; renderChapters(); resetArenaState(); refreshBattleBoards(); } };
+        dWrap.appendChild(btn);
+      });
+      const diff = ch.diffs[state.selectedDiffIdx] || ch.diffs[0];
+      document.getElementById('stageBannerTitle').textContent = `${ch.name} · ${diff.name}`;
+      document.getElementById('stageRecLevel').textContent = `推薦等級：${diff.rec}`;
+      document.getElementById('stageRewardsPreview').innerHTML = `🍎 果實 +${ch.baseFruit + state.selectedDiffIdx * ch.stepFruit}<br/>🎟️ 抽卡 +${ch.ticketReward} (首通+30)<br/>👾 敵人人數：${ch.enemyCount || 5} 人${diff.key === 'limit' ? `<br/>👑 極限 UR Boss：${ch.urBossCount} 隻` : ''}`;
+    }
+
+    function handleDropToGrid(targetIdx, data) {
+      if (data.fromGrid !== undefined) {
+        const temp = state.grid[targetIdx]; state.grid[targetIdx] = state.grid[data.fromGrid];
+        if (temp) state.grid[data.fromGrid] = temp; else delete state.grid[data.fromGrid];
+      } else if (data.charId) {
+        const bond = getTeamBondStatus(state.grid);
+        const alreadyInGrid = Object.values(state.grid).includes(data.charId);
+        if (!state.grid[targetIdx] && !alreadyInGrid && Object.keys(state.grid).length >= bond.maxDeploy) {
+          return toast(`目前最多只能上陣 ${bond.maxDeploy} 位！`, 'border-rose-400 text-rose-200');
+        }
+        for (const k of Object.keys(state.grid)) if (state.grid[k] === data.charId) delete state.grid[k];
+        state.grid[targetIdx] = data.charId;
+      }
+      saveLocal(); renderHeader(); refreshBattleBoards();
+    }
+
+    function handleClickGrid(idx) {
+      if (state.deployCharId) { handleDropToGrid(idx, { charId: state.deployCharId }); state.deployCharId = null; document.getElementById('selectedDeployHint').textContent = '尚未選取角色'; return; }
+      if (state.grid[idx]) { delete state.grid[idx]; saveLocal(); renderHeader(); refreshBattleBoards(); }
+    }
+
+    function refreshBattleBoards() {
+      const ch = CHAPTERS.find(c => c.id === state.selectedChapter) || CHAPTERS[0];
+      const diff = ch.diffs[state.selectedDiffIdx] || ch.diffs[0];
+      if (!battleRunning || !Object.keys(activeEnemyGrid).length) activeEnemyGrid = buildEnemyTeam(ch, state.selectedDiffIdx);
+      renderBattleGrid(battleRunning ? activePlayerGrid : getPlayerCombatGrid(), activeEnemyGrid);
+      document.getElementById('enemyPowerBadge').textContent = `倍率 x${diff.power}`;
+      renderDeployStrip();
+    }
+
+    function renderDeployStrip() {
+      const strip = document.getElementById('deployStrip'); strip.innerHTML = '';
+      const pool = document.getElementById('deployFilterPool').value, rar = document.getElementById('deployFilterRarity').value, role = document.getElementById('deployFilterRole').value, sortBy = document.getElementById('deploySortBy').value;
+      const list = Object.keys(state.owned).map(id => CHAR_MAP[id]).filter(c => c && (pool === 'ALL' || c.pool === pool) && (rar === 'ALL' || c.rarity === rar) && (role === 'ALL' || c.role === role))
+        .sort((a, b) => sortBy === 'level' ? ((state.levels[b.id] || 1) - (state.levels[a.id] || 1)) : (RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity]));
+      document.getElementById('deployCountText').textContent = `顯示 ${list.length} 位`;
+      list.forEach(char => {
+        const card = document.createElement('div'); card.draggable = true;
+        card.className = `shrink-0 w-24 pixel-card rarity-${char.rarity} rounded-xl p-1.5 text-center cursor-pointer`;
+        const artBox = document.createElement('div'); artBox.className = 'mx-auto flex justify-center mb-1';
+        renderSpriteInto(artBox, char, 40, false); card.appendChild(artBox);
+        card.insertAdjacentHTML('beforeend', `<div class="text-[10px] font-black truncate">${char.name}</div><div class="text-[9px] text-amber-300">Lv.${state.levels[char.id] || 1}</div>`);
+        card.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', JSON.stringify({ charId: char.id })));
+        card.addEventListener('click', () => { state.deployCharId = char.id; document.getElementById('selectedDeployHint').textContent = `已選取 ${char.name}`; });
+        strip.appendChild(card);
+      });
+    }
+
+    function renderRoster() {
+      const wrap = document.getElementById('rarityCategoryTabs'); wrap.innerHTML = '';
+      const pool = document.getElementById('filterPool').value;
+      const curRar = document.getElementById('filterRarity').value;
+      const basePool = pool === 'ALL' ? CHARACTERS : CHARACTERS.filter(c => c.pool === pool);
+      ['ALL', 'UR', 'S', 'A', 'B', 'C', 'D'].forEach(tier => {
+        const sub = tier === 'ALL' ? basePool : basePool.filter(c => c.rarity === tier);
+        const btn = document.createElement('button');
+        btn.className = `px-2.5 py-1 rounded-lg text-xs font-black border ${curRar === tier ? 'bg-amber-400 text-slate-950 border-amber-200' : 'bg-slate-900 text-slate-200 border-slate-700'}`;
+        btn.textContent = `${tier === 'ALL' ? '全部' : tier} (${sub.filter(c => state.owned[c.id]).length}/${sub.length})`;
+        btn.onclick = () => { document.getElementById('filterRarity').value = tier; renderRoster(); };
+        wrap.appendChild(btn);
+      });
+      const role = document.getElementById('filterRole').value, ownedOnly = document.getElementById('filterOwnedOnly').checked;
+      const grid = document.getElementById('rosterGrid'); grid.innerHTML = '';
+      basePool.filter(c => (curRar === 'ALL' || c.rarity === curRar) && (role === 'ALL' || c.role === role) && (!ownedOnly || state.owned[c.id])).forEach(c => {
+        const owned = !!state.owned[c.id];
+        const card = document.createElement('div'); card.className = `pixel-card rarity-${c.rarity} rounded-xl p-2 cursor-pointer ${owned ? '' : 'opacity-45 grayscale'}`;
+        const artBox = document.createElement('div'); artBox.className = 'mx-auto flex justify-center mb-1';
+        if (c.rarity === 'UR') artBox.classList.add('ur-art-frame'); else if (c.rarity === 'S') artBox.classList.add('s-art-frame');
+        renderSpriteInto(artBox, c, c.rarity === 'UR' ? 76 : c.rarity === 'S' ? 68 : 48, false); card.appendChild(artBox);
+        card.insertAdjacentHTML('beforeend', `<div class="flex justify-between text-[10px]"><span class="badge-${c.rarity} px-1 rounded font-black">${c.rarity}</span><span>${c.pool === 'destiny' ? '天命' : '命運'}</span></div><div class="font-black text-xs truncate mt-0.5 ${c.rarity==='UR'?'ur-card-title':''}">${c.name}</div>`);
+        card.onclick = () => { state.selectedCharId = c.id; renderInspector(); };
+        grid.appendChild(card);
+      });
+      renderInspector();
+    }
+
+    function upgradeCharacter(charId, maxSteps) {
+      const c = CHAR_MAP[charId]; if (!c || !state.owned[charId]) return;
+      const curLv = state.levels[charId] || 1; if (curLv >= 99) return toast('已滿等 Lv.99！');
+      const plan = calcUpgradePlan(curLv, maxSteps, state.fruits);
+      if (!plan.steps) return toast('果實不足！', 'border-rose-400 text-rose-200');
+      state.fruits -= plan.spent; state.levels[charId] = plan.targetLv;
+      saveLocal(); renderHeader(); renderRoster(); refreshBattleBoards();
+      toast(`${c.name} → Lv.${plan.targetLv}`, 'border-emerald-400 text-emerald-200');
+    }
+
+    function renderInspector() {
+      const panel = document.getElementById('inspectorPanel'); const c = CHAR_MAP[state.selectedCharId] || CHARACTERS[0];
+      const owned = !!state.owned[c.id], lv = state.levels[c.id] || 1, st = getEffectiveStats(c.id, lv);
+      const sk = getSkillDetails(c);
+      const bond = getTeamBondStatus(state.grid);
+      const isInSBond = S_HIDDEN_SET.includes(c.name);
+      const isInURBond = UR_HIDDEN_SET.includes(c.name);
+      const bondBadgeHtml = isInURBond
+        ? `<div class="text-[10px] px-2 py-1 rounded ${bond.hasURBond ? 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/60' : 'bg-slate-900 text-slate-300 border border-slate-700'}">${bond.hasURBond ? '✅ 天命五人同心已啟動（上限6人）' : '🔒 天命五人同心未齊（需ㄉㄉㄉㄉ/狼狼/笨蛋小朋友/賭神奕奕/奇怪的日安）'}</div>`
+        : isInSBond
+          ? `<div class="text-[10px] px-2 py-1 rounded ${bond.hasSBond ? 'bg-amber-500/25 text-amber-200 border border-amber-400/60' : 'bg-slate-900 text-slate-300 border border-slate-700'}">${bond.hasSBond ? '✅ S級五人同心已啟動' : '🔒 S級五人同心未齊（需日安/小狼/笨蛋/奕奕/ㄉㄉ）'}</div>`
+          : '';
+      const artBox = document.createElement('div'); artBox.className = 'mx-auto flex justify-center';
+      if (c.rarity === 'UR') artBox.classList.add('ur-art-frame'); else if (c.rarity === 'S') artBox.classList.add('s-art-frame');
+      renderSpriteInto(artBox, c, c.rarity === 'UR' ? 144 : c.rarity === 'S' ? 128 : 84, false);
+      panel.innerHTML = ''; panel.appendChild(artBox);
+      panel.insertAdjacentHTML('beforeend', `
+        <div class="text-center text-xs space-y-1">
+          <div class="font-black text-base ${c.rarity==='UR'?'ur-card-title':'text-amber-300'}">${c.name} <span class="badge-${c.rarity} text-[10px] px-1.5 rounded">${c.rarity}</span></div>
+          <div class="text-slate-300">${c.pool === 'destiny' ? '第二卡池·天命' : '第一卡池·命運'} · ${sk.title} · Lv.${lv}/99</div>
+          ${bondBadgeHtml}
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-950/70 p-2.5 rounded-xl border border-slate-700/70 text-xs">
+          <div>攻擊：<b>${st.atk}</b></div><div>防禦：<b>${st.def}</b></div>
+          <div>魔攻：<b>${st.matk}</b></div><div>魔防：<b>${st.mdef}</b></div>
+          <div>補血：<b>${st.heal}</b></div><div>生命：<b>${st.maxHp}</b></div>
+        </div>
+        <div class="bg-slate-950/80 p-3 rounded-xl border border-indigo-500/40 space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-amber-300">✨ 技能與被動</span>
+            <span class="px-2 py-0.5 rounded bg-indigo-950 text-sky-300 border border-sky-400/30 text-[10px] font-bold">大招 CD ${sk.ultCd} 動</span>
+          </div>
+          <div class="rounded-lg bg-slate-900/90 border border-slate-700/80 p-2 space-y-0.5">
+            <div class="font-bold text-sky-300">⚔️ 技能：${sk.normalName}</div>
+            <div class="text-[11px] text-slate-300 leading-relaxed">${sk.normalDesc}</div>
+          </div>
+          <div class="rounded-lg bg-amber-950/30 border border-amber-400/35 p-2 space-y-0.5">
+            <div class="font-bold text-amber-300">💥 大招：${sk.ultName}</div>
+            <div class="text-[11px] text-amber-100/90 leading-relaxed">${sk.ultDesc}</div>
+          </div>
+          <div class="rounded-lg bg-fuchsia-950/30 border border-fuchsia-400/35 p-2 space-y-0.5">
+            <div class="font-bold text-fuchsia-200">🧬 被動：${sk.passiveName}</div>
+            <div class="text-[11px] text-fuchsia-100/90 leading-relaxed">${sk.passiveDesc}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button id="btnLv1" class="pixel-btn py-2 rounded-xl bg-emerald-600 font-black" ${!owned || lv >= 99 ? 'disabled' : ''}>🍎 +1 等</button>
+          <button id="btnLv10" class="pixel-btn py-2 rounded-xl bg-amber-600 font-black" ${!owned || lv >= 99 ? 'disabled' : ''}>🚀 +10 等</button>
+        </div>
+      `);
+      panel.querySelector('#btnLv1')?.addEventListener('click', () => upgradeCharacter(c.id, 1));
+      panel.querySelector('#btnLv10')?.addEventListener('click', () => upgradeCharacter(c.id, 10));
+    }
+
+    function getSkillDetails(char) {
+      const ultCd = char.urMeta?.ultCd || (char.rarity === 'S' && S_SKILLS_BY_ID[char.id]?.ultCd) || (char.role==='補師'?5:char.role==='後排輸出'?4:char.role==='前排輸出'?3:2);
+      if (char.rarity === 'UR' && UR_SKILLS[char.name]) {
+        const s = UR_SKILLS[char.name];
+        return { title: s.title, element: s.element, ultCd: s.ultCd || ultCd, normalName: s.normal.name, normalDesc: s.normal.desc, ultName: s.ultimate.name, ultDesc: s.ultimate.desc, passiveName: s.passive.name, passiveDesc: s.passive.desc };
+      }
+      if (char.rarity === 'S' && S_SKILLS_BY_ID[char.id]) {
+        const s = S_SKILLS_BY_ID[char.id];
+        return { title: s.title, element: s.element, ultCd: s.ultCd || ultCd, normalName: s.normal.name, normalDesc: s.normal.desc, ultName: s.ultimate.name, ultDesc: s.ultimate.desc, passiveName: s.passive.name, passiveDesc: s.passive.desc };
+      }
+      return { title: `${char.rarity}級英雄`, element: `${char.role}定位`, ultCd, normalName: '普通攻擊', normalDesc: '對敵方單體造成 125% 傷害。', ultName: '奧義爆發', ultDesc: '發動強化倍率攻擊或治療。', passiveName: '定位被動', passiveDesc: '依定位與全體天賦獲得加成。' };
+    }
+
+    function getSkillProfile(char, isUlt) {
+      const d = getSkillDetails(char);
+      return isUlt ? d.ultName : d.normalName;
+    }
+
+    function renderArtUploadRows() {
+      const urWrap = document.getElementById('urUploadRows'); urWrap.innerHTML = '';
+      ALL_UR_NAMES.forEach(name => {
+        const row = document.createElement('label');
+        row.className = 'flex items-center justify-between gap-2 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 cursor-pointer hover:border-fuchsia-400';
+        row.innerHTML = `<span class="font-bold text-slate-200">${name} <span class="text-[10px] text-emerald-400">GitHub鎖定</span></span><input type="file" accept="image/*" class="hidden" />`;
+        const input = row.querySelector('input');
+        input.onchange = async () => { const f = input.files?.[0]; if (!f) return; const url = await fileToPixelDataUrl(f, 128); state.urArtData[name] = url; UR_ART_MAP[name].dataUrl = url; saveLocal(); renderArtUploadRows(); renderRoster(); refreshBattleBoards(); toast(`已本機預覽 ${name}`); };
+        urWrap.appendChild(row);
+      });
+      const sWrap = document.getElementById('sUploadRows'); sWrap.innerHTML = '';
+      CHARACTERS.filter(c => c.rarity === 'S').forEach(c => {
+        const row = document.createElement('label');
+        row.className = 'flex items-center justify-between gap-2 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 cursor-pointer hover:border-amber-400';
+        row.innerHTML = `<span class="font-bold text-slate-200">${c.pool === 'destiny' ? '天命' : '命運'}·${c.name} <span class="text-[10px] text-amber-300">${c.id}</span></span><input type="file" accept="image/*" class="hidden" />`;
+        const input = row.querySelector('input');
+        input.onchange = async () => { const f = input.files?.[0]; if (!f) return; const url = await fileToPixelDataUrl(f, 128); state.sArtData[c.id] = url; S_ART_MAP[c.id] = { dataUrl: url }; saveLocal(); renderArtUploadRows(); renderRoster(); refreshBattleBoards(); toast(`已本機預覽 ${c.name} (${c.id})`); };
+        sWrap.appendChild(row);
+      });
+    }
+
+    function setupEvents() {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.onclick = () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll('section[id^="tab-"]').forEach(s => s.classList.add('hidden'));
+          document.getElementById(`tab-${tab}`).classList.remove('hidden');
+          document.querySelectorAll('.tab-btn').forEach(b => { b.classList.toggle('bg-sky-600', b.dataset.tab === tab); b.classList.toggle('bg-slate-800', b.dataset.tab !== tab); });
+          if (tab === 'roster') renderRoster();
+          if (tab === 'battle') refreshBattleBoards();
+          if (tab === 'guide') renderTalents();
+        };
+      });
+      document.getElementById('btnBannerFate').onclick = () => { state.activePool = 'fate'; saveLocal(); renderHeader(); };
+      document.getElementById('btnBannerDestiny').onclick = () => { state.activePool = 'destiny'; saveLocal(); renderHeader(); };
+      document.getElementById('btnTalentMaxAll').onclick = maxAllTalents;
+      document.getElementById('btnTalentReset').onclick = () => { TALENT_ITEMS.forEach(it => state.talents[it.key] = 1); saveLocal(); renderTalents(); refreshBattleBoards(); toast('已重置天賦等級'); };
+      document.getElementById('boostCellSelect').onchange = (e) => {
+        if (battleRunning) return toast('戰鬥中無法變更 2 倍格！', 'border-rose-400 text-rose-200');
+        state.boostCell = Number(e.target.value) || 6; saveLocal(); refreshBattleBoards();
+      };
+      document.getElementById('btnDownloadHtml').onclick = () => {
+        const blob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'index.html'; a.click();
+      };
+      document.getElementById('btnToggleDebug').onclick = () => { state.showDebug = !state.showDebug; document.getElementById('enemyDebugPill').classList.toggle('hidden', !state.showDebug); };
+      document.getElementById('btnPull1').onclick = () => performPull(1);
+      document.getElementById('btnPull10').onclick = () => performPull(10);
+      document.getElementById('btnPull100').onclick = () => performPull(100);
+      document.getElementById('btnStartBattle').onclick = startAutoBattle;
+      document.getElementById('btnResetEnemy').onclick = () => { if (!battleRunning) resetArenaState('🔄 已重置'); };
+      document.getElementById('btnStopBattle').onclick = () => { battleAbort = true; };
+      document.getElementById('btnSpeed').onclick = () => { battleSpeed = battleSpeed === 1 ? 2 : battleSpeed === 2 ? 4 : 1; document.getElementById('btnSpeed').textContent = `${battleSpeed}x`; };
+      document.getElementById('btnAutoFill').onclick = () => { state.grid = {}; Object.keys(state.owned).slice(0, 5).forEach((id, i) => { state.grid[[3, 4, 0, 1, 7][i]] = id; }); saveLocal(); renderHeader(); refreshBattleBoards(); };
+      document.getElementById('btnClearGrid').onclick = () => { state.grid = {}; saveLocal(); renderHeader(); refreshBattleBoards(); };
+      ['filterPool', 'filterRarity', 'filterRole', 'filterOwnedOnly'].forEach(id => { document.getElementById(id).onchange = renderRoster; });
+      ['deployFilterPool', 'deployFilterRarity', 'deployFilterRole', 'deploySortBy'].forEach(id => { document.getElementById(id).onchange = renderDeployStrip; });
+
+      const modal = document.getElementById('saveModal');
+      document.getElementById('btnSaveModal').onclick = () => {
+        renderArtUploadRows();
+        document.getElementById('urArtJsonInput').value = JSON.stringify({ ...(state.urArtData || {}), ...(state.sArtData || {}) }, null, 2);
+        document.getElementById('saveJsonArea').value = JSON.stringify(state);
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+      };
+      document.getElementById('btnCloseModal').onclick = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      document.getElementById('btnClearUrArt').onclick = () => { state.urArtData = { ...EMBEDDED_UR_ART }; state.sArtData = { ...EMBEDDED_S_ART_BY_ID }; syncArtFromState(); saveLocal(); renderArtUploadRows(); renderRoster(); refreshBattleBoards(); toast('已還原 GitHub 公開圖庫！'); };
+      document.getElementById('btnApplyUrArt').onclick = () => {
+        try {
+          const parsed = JSON.parse(document.getElementById('urArtJsonInput').value || '{}');
+          ALL_UR_NAMES.forEach(n => { if (parsed[n]) state.urArtData[n] = parsed[n]; });
+          CHARACTERS.filter(c => c.rarity === 'S').forEach(c => {
+            if (parsed[c.id]) state.sArtData[c.id] = parsed[c.id];
+            else if (c.pool === 'fate' && parsed[c.name]) state.sArtData[c.id] = parsed[c.name];
+          });
+          syncArtFromState(); saveLocal(); renderArtUploadRows(); renderRoster(); refreshBattleBoards(); toast('已套用 UR / S 原圖！');
+        } catch { toast('JSON 格式錯誤', 'border-rose-400 text-rose-200'); }
+      };
+      document.getElementById('btnExportJson').onclick = () => { document.getElementById('saveJsonArea').value = JSON.stringify(state, null, 2); };
+      document.getElementById('btnImportJson').onclick = () => {
+        try {
+          state = { ...state, ...JSON.parse(document.getElementById('saveJsonArea').value) };
+          state.boostCell = Math.min(9, Math.max(1, Number(state.boostCell) || 6));
+          syncArtFromState(); saveLocal(); renderHeader(); renderChapters(); resetArenaState(); renderRoster(); renderTalents(); toast('匯入成功！');
+        } catch { toast('JSON 格式錯誤', 'border-rose-400 text-rose-200'); }
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLocal();
+      renderSpriteInto(document.getElementById('logoBox'), CHAR_MAP['fate_008'], 44, false);
+      setupEvents(); renderHeader(); renderChapters(); resetArenaState('就緒：已同步雙五人同心隱藏被動、全隊復活與 6 人上限'); renderRoster(); renderTalents();
+    });
+  </script>
+</body>
+</html>
